@@ -20,6 +20,11 @@ class LeaveRequest extends Model
         'review_notes',
     ];
 
+    // Menyembunyikan path lampiran dari response JSON.
+    protected $hidden = [
+        'attachment_path',
+    ];
+
     protected function casts(): array
     {
         return [

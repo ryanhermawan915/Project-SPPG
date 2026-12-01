@@ -25,6 +25,30 @@ class WorkScheduleController extends Controller
     }
 
     /**
+     * Menyeragamkan format data jadwal kerja.
+     */
+    private function formatSchedule(WorkSchedule $schedule): array
+    {
+        return [
+            'id' => $schedule->id,
+            'name' => $schedule->name,
+            'day_of_week' => (int) $schedule->day_of_week,
+            'start_time' => substr((string) $schedule->start_time, 0, 8),
+            'end_time' => substr((string) $schedule->end_time, 0, 8),
+            'late_tolerance_minutes' => (int) $schedule->late_tolerance_minutes,
+            'is_active' => (bool) $schedule->is_active,
+            'created_at' => $schedule->created_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+            'updated_at' => $schedule->updated_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+        ];
+    }
+
+    /**
      * Menampilkan semua jadwal kerja.
      */
     public function index(Request $request): JsonResponse
@@ -40,7 +64,9 @@ class WorkScheduleController extends Controller
 
         return response()->json([
             'message' => 'Daftar jadwal kerja berhasil diambil.',
-            'data' => $schedules->items(),
+            'data' => collect($schedules->items())
+                ->map(fn ($schedule) => $this->formatSchedule($schedule))
+                ->values(),
             'pagination' => [
                 'current_page' => $schedules->currentPage(),
                 'last_page' => $schedules->lastPage(),
@@ -61,7 +87,7 @@ class WorkScheduleController extends Controller
 
         $schedule = WorkSchedule::find($id);
 
-        if (!$schedule) {
+        if (! $schedule) {
             return response()->json([
                 'message' => 'Jadwal kerja tidak ditemukan.',
             ], 404);
@@ -69,7 +95,7 @@ class WorkScheduleController extends Controller
 
         return response()->json([
             'message' => 'Detail jadwal kerja berhasil diambil.',
-            'data' => $schedule,
+            'data' => $this->formatSchedule($schedule),
         ]);
     }
 
@@ -114,24 +140,22 @@ class WorkScheduleController extends Controller
 
         return response()->json([
             'message' => 'Jadwal kerja berhasil ditambahkan.',
-            'data' => $schedule->fresh(),
+            'data' => $this->formatSchedule($schedule->fresh()),
         ], 201);
     }
 
     /**
      * Memperbarui jadwal kerja.
      */
-    public function update(
-        Request $request,
-        int $id
-    ): JsonResponse {
+    public function update(Request $request, int $id): JsonResponse
+    {
         if ($denied = $this->ensureAdmin($request)) {
             return $denied;
         }
 
         $schedule = WorkSchedule::find($id);
 
-        if (!$schedule) {
+        if (! $schedule) {
             return response()->json([
                 'message' => 'Jadwal kerja tidak ditemukan.',
             ], 404);
@@ -189,24 +213,22 @@ class WorkScheduleController extends Controller
 
         return response()->json([
             'message' => 'Jadwal kerja berhasil diperbarui.',
-            'data' => $schedule->fresh(),
+            'data' => $this->formatSchedule($schedule->fresh()),
         ]);
     }
 
     /**
      * Mengaktifkan jadwal.
      */
-    public function activate(
-        Request $request,
-        int $id
-    ): JsonResponse {
+    public function activate(Request $request, int $id): JsonResponse
+    {
         if ($denied = $this->ensureAdmin($request)) {
             return $denied;
         }
 
         $schedule = WorkSchedule::find($id);
 
-        if (!$schedule) {
+        if (! $schedule) {
             return response()->json([
                 'message' => 'Jadwal kerja tidak ditemukan.',
             ], 404);
@@ -230,24 +252,22 @@ class WorkScheduleController extends Controller
 
         return response()->json([
             'message' => 'Jadwal kerja berhasil diaktifkan.',
-            'data' => $schedule->fresh(),
+            'data' => $this->formatSchedule($schedule->fresh()),
         ]);
     }
 
     /**
      * Menonaktifkan jadwal.
      */
-    public function deactivate(
-        Request $request,
-        int $id
-    ): JsonResponse {
+    public function deactivate(Request $request, int $id): JsonResponse
+    {
         if ($denied = $this->ensureAdmin($request)) {
             return $denied;
         }
 
         $schedule = WorkSchedule::find($id);
 
-        if (!$schedule) {
+        if (! $schedule) {
             return response()->json([
                 'message' => 'Jadwal kerja tidak ditemukan.',
             ], 404);
@@ -259,7 +279,7 @@ class WorkScheduleController extends Controller
 
         return response()->json([
             'message' => 'Jadwal kerja berhasil dinonaktifkan.',
-            'data' => $schedule->fresh(),
+            'data' => $this->formatSchedule($schedule->fresh()),
         ]);
     }
 }

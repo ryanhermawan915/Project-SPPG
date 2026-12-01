@@ -171,7 +171,10 @@ public function show(Request $request, $id)
                 return [
                     'id' => $event->id,
                     'event_type' => $event->event_type,
-                    'recorded_at' => $event->recorded_at,
+                    'recorded_at' => $event->recorded_at
+                        ?->copy()
+                        ->timezone(config('app.timezone'))
+                        ->toIso8601String(),
                     'latitude' => $event->latitude,
                     'longitude' => $event->longitude,
                     'verification_method' => $event->verification_method,
@@ -186,7 +189,10 @@ public function show(Request $request, $id)
                     'old_status' => $change->old_status,
                     'new_status' => $change->new_status,
                     'reason' => $change->reason,
-                    'changed_at' => $change->created_at,
+                    'changed_at' => $change->created_at
+                        ?->copy()
+                        ->timezone(config('app.timezone'))
+                        ->toIso8601String(),
                     'admin' => [
                         'id' => $change->admin->id,
                         'name' => $change->admin->name,

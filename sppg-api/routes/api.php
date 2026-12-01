@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Http\Request;
@@ -9,7 +8,6 @@ use App\Http\Controllers\Api\V1\AttendanceController;
 use App\Http\Controllers\Api\V1\LeaveRequestController;
 use App\Http\Controllers\Api\V1\DashboardController;
 
-use App\Http\Controllers\Api\V1\Admin\EmployeeApprovalController;
 use App\Http\Controllers\Api\V1\Admin\EmployeeController;
 use App\Http\Controllers\Api\V1\Admin\WorkScheduleController;
 use App\Http\Controllers\Api\V1\Admin\AcademicPeriodController;
@@ -53,10 +51,6 @@ Route::prefix('v1/admin')
 
         // Employee management
         Route::post('/employees', [EmployeeController::class, 'store']);
-        
-        Route::get('/employees/pending', [EmployeeApprovalController::class, 'index']);
-        Route::post('/employees/{userId}/approve', [EmployeeApprovalController::class, 'approve']);
-        Route::post('/employees/{userId}/reject', [EmployeeApprovalController::class, 'reject']);
 
         Route::get('/employees', [EmployeeController::class, 'index']);
         Route::get('/employees/{userId}', [EmployeeController::class, 'show']);
@@ -90,6 +84,10 @@ Route::prefix('v1/admin')
             Route::get('/{id}', [AdminLeaveRequestController::class, 'show']);
             Route::patch('/{id}/approve', [AdminLeaveRequestController::class, 'approve']);
             Route::patch('/{id}/reject', [AdminLeaveRequestController::class, 'reject']);
+            Route::get(
+                '/{id}/attachment',
+                [AdminLeaveRequestController::class, 'downloadAttachment']
+            );
         });
 
         // Admin attendance
@@ -137,8 +135,6 @@ Route::prefix('v1/leave-requests')
         Route::post('/', [LeaveRequestController::class, 'store']);
         Route::get('/', [LeaveRequestController::class, 'index']);
         Route::get('/{id}', [LeaveRequestController::class, 'show']);
-        Route::get('/{id}/attachment', [LeaveRequestController::class, 'downloadAttachment']);
-
     });
 
 

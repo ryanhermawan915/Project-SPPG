@@ -10,72 +10,79 @@ use Illuminate\Support\Facades\Storage;
 
 class LeaveRequestController extends Controller
 {
-    // Mengajukan izin atau sakit
-    public function store(Request $request)
-    {
-        // 1. Ambil pengguna yang sedang login
-        $user = $request->user();
+    
+// Mengajukan izin atau sakit
+public function store(Request $request)
+{
+    $user = $request->user();
 
-        // 2. Periksa status akun
-        if (
-            $user->role !== 'employee' ||
-            $user->account_status !== 'active'
-        ) {
+    // Periksa status akun
+    if (
+        $user->role !== 'employee' ||
+        $user->account_status !== 'active'
+    ) {
+        return response()->json([
+            'message' => 'Akun tidak memiliki akses pengajuan.',
+        ], 403);
+    }
+
+    // Validasi data pengajuan
+    $validated = $request->validate([
+        'request_type' => [
+            'required',
+            'in:permission,sick',
+        ],
+        'start_date' => [
+            'required',
+            'date_format:Y-m-d',
+        ],
+        'end_date' => [
+            'required',
+            'date_format:Y-m-d',
+            'after_or_equal:start_date',
+        ],
+        'reason' => [
+            'required',
+            'string',
+            'max:2000',
+        ],
+        'attachment' => [
+            'nullable',
+            'file',
+            'mimes:pdf,jpg,jpeg,png',
+            'max:5120',
+        ],
+    ]);
+
+    // Periksa bentrok tanggal pengajuan
+    $hasConflict = LeaveRequest::where('user_id', $user->id)
+        ->whereIn('status', ['pending', 'approved'])
+        ->whereDate('start_date', '<=', $validated['end_date'])
+        ->whereDate('end_date', '>=', $validated['start_date'])
+        ->exists();
+
+    if ($hasConflict) {
+        return response()->json([
+            'message' => 'Tanggal pengajuan bertabrakan dengan pengajuan lain yang masih pending atau sudah disetujui.',
+        ], 422);
+    }
+
+    // Simpan lampiran jika tersedia
+    $attachmentPath = null;
+
+    if ($request->hasFile('attachment')) {
+        $attachmentPath = $request->file('attachment')
+            ->store('leave-attachments', 'private');
+
+        if (!$attachmentPath) {
             return response()->json([
-                'message' => 'Akun tidak memiliki akses pengajuan.',
-            ], 403);
+                'message' => 'Lampiran gagal disimpan.',
+            ], 500);
         }
+    }
 
-        // 3. Validasi data pengajuan
-        $validated = $request->validate([
-            'request_type' => [
-                'required',
-                'in:permission,sick',
-            ],
-            'start_date' => [
-                'required',
-                'date_format:Y-m-d',
-            ],
-            'end_date' => [
-                'required',
-                'date_format:Y-m-d',
-                'after_or_equal:start_date',
-            ],
-            'reason' => [
-                'required',
-                'string',
-                'max:2000',
-            ],
-            'attachment' => [
-                'nullable',
-                'file',
-                'mimes:pdf,jpg,jpeg,png',
-                'max:5120',
-            ],
-        ]);
-
-        // 4. Periksa bentrok tanggal pengajuan
-        $hasConflict = LeaveRequest::where('user_id', $user->id)
-            ->whereIn('status', ['pending', 'approved'])
-            ->whereDate('start_date', '<=', $validated['end_date'])
-            ->whereDate('end_date', '>=', $validated['start_date'])
-            ->exists();
-
-        if ($hasConflict) {
-            return response()->json([
-                'message' => 'Tanggal pengajuan bertabrakan dengan pengajuan lain yang masih pending atau sudah disetujui.',
-            ], 422);
-        }
-
-        // 5. Simpan lampiran jika tersedia
-        $attachmentPath = null;
-
-        if ($request->hasFile('attachment')) {
-            $attachmentPath = $request->file('attachment')
-                ->store('leave-attachments', 'private');
-        }
-
-        // 6. Simpan pengajuan ke database
+    try {
+        // Simpan data pengajuan ke database
         $leaveRequest = DB::transaction(function () use (
             $user,
             $validated,
@@ -90,22 +97,44 @@ class LeaveRequestController extends Controller
                 'status' => 'pending',
             ]);
         });
+    } catch (\Throwable $e) {
+        // Hapus file jika penyimpanan database gagal
+        if ($attachmentPath) {
+            Storage::disk('private')->delete($attachmentPath);
+        }
 
-        // 7. Kirim respons
-        return response()->json([
-            'message' => 'Pengajuan berhasil dikirim dan menunggu persetujuan admin.',
-            'data' => $leaveRequest,
-        ], 201);
+        throw $e;
     }
 
     
+    return response()->json([
+        'message' => 'Pengajuan berhasil dikirim dan menunggu persetujuan admin.',
+        'data' => [
+            'id' => $leaveRequest->id,
+            'request_type' => $leaveRequest->request_type,
+            'start_date' => $leaveRequest->start_date?->format('Y-m-d'),
+            'end_date' => $leaveRequest->end_date?->format('Y-m-d'),
+            'reason' => $leaveRequest->reason,
+            'has_attachment' => !empty($leaveRequest->attachment_path),
+            'status' => $leaveRequest->status,
+            'created_at' => $leaveRequest->created_at
+                        ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+        ],
+    ], 201);
+
+}
+
+
+    
 // Menampilkan riwayat pengajuan pegawai
+
 public function index(Request $request)
 {
-    // 1. Ambil pengguna yang sedang login
     $user = $request->user();
 
-    // 2. Periksa status akun
+    // Periksa status akun
     if (
         $user->role !== 'employee' ||
         $user->account_status !== 'active'
@@ -115,7 +144,7 @@ public function index(Request $request)
         ], 403);
     }
 
-    // 3. Validasi filter tanggal dan status
+    // Validasi filter
     $validated = $request->validate([
         'start_date' => ['nullable', 'date_format:Y-m-d'],
         'end_date' => [
@@ -129,11 +158,10 @@ public function index(Request $request)
         ],
     ]);
 
-    // 4. Ambil pengajuan milik pengguna yang login
+    // Ambil pengajuan milik pegawai yang login
     $query = LeaveRequest::with('reviewer')
         ->where('user_id', $user->id);
 
-    // 5. Filter tanggal mulai
     if (!empty($validated['start_date'])) {
         $query->whereDate(
             'start_date',
@@ -142,7 +170,6 @@ public function index(Request $request)
         );
     }
 
-    // 6. Filter tanggal akhir
     if (!empty($validated['end_date'])) {
         $query->whereDate(
             'end_date',
@@ -151,7 +178,6 @@ public function index(Request $request)
         );
     }
 
-    // 7. Filter status pengajuan
     if (!empty($validated['status'])) {
         $query->where(
             'status',
@@ -159,15 +185,36 @@ public function index(Request $request)
         );
     }
 
-    // 8. Ambil data dengan pagination
     $leaveRequests = $query
         ->orderByDesc('created_at')
         ->paginate(10);
 
-    // 9. Kirim respons
+    // Atur data yang boleh ditampilkan
+    $data = $leaveRequests->getCollection()->map(function ($item) {
+        return [
+            'id' => $item->id,
+            'request_type' => $item->request_type,
+            'start_date' => $item->start_date?->format('Y-m-d'),
+            'end_date' => $item->end_date?->format('Y-m-d'),
+            'reason' => $item->reason,
+            'has_attachment' => !empty($item->attachment_path),
+            'status' => $item->status,
+            'review_notes' => $item->review_notes,
+            'reviewer' => $item->reviewer?->name,
+            'reviewed_at' => $item->reviewed_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+            'created_at' => $item->created_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+        ];
+    });
+
     return response()->json([
         'message' => 'Riwayat pengajuan berhasil diambil.',
-        'data' => $leaveRequests->items(),
+        'data' => $data,
         'pagination' => [
             'current_page' => $leaveRequests->currentPage(),
             'last_page' => $leaveRequests->lastPage(),
@@ -177,76 +224,50 @@ public function index(Request $request)
     ], 200);
 }
 
-
     // Menampilkan detail satu pengajuan
-    public function show(Request $request, $id)
-    {
-        // 1. Ambil pengguna yang sedang login
-        $user = $request->user();
+   
+public function show(Request $request, $id)
+{
+    $user = $request->user();
 
-        // 2. Periksa status akun
-        if (
-            $user->role !== 'employee' ||
-            $user->account_status !== 'active'
-        ) {
-            return response()->json([
-                'message' => 'Akun tidak memiliki akses detail pengajuan.',
-            ], 403);
-        }
-
-        // 3. Cari pengajuan berdasarkan ID milik pengguna
-        $leaveRequest = $user->leaveRequests()
-            ->with('reviewer')
-            ->findOrFail($id);
-
-        // 4. Kirim detail pengajuan
+    // Periksa status akun
+    if (
+        $user->role !== 'employee' ||
+        $user->account_status !== 'active'
+    ) {
         return response()->json([
-            'message' => 'Detail pengajuan berhasil diambil.',
-            'data' => $leaveRequest,
-        ], 200);
+            'message' => 'Akun tidak memiliki akses detail pengajuan.',
+        ], 403);
     }
 
-    // Mengunduh lampiran pengajuan khusus admin
-    public function downloadAttachment(Request $request, $id)
-    {
-        // 1. Ambil pengguna yang sedang login
-        $user = $request->user();
+    // Cari pengajuan milik pegawai yang login
+    $leaveRequest = $user->leaveRequests()
+        ->with('reviewer')
+        ->findOrFail($id);
 
-        // 2. Pastikan pengguna adalah admin aktif
-        if (
-            $user->role !== 'admin' ||
-            $user->account_status !== 'active'
-        ) {
-            return response()->json([
-                'message' => 'Hanya admin aktif yang dapat mengunduh lampiran.',
-            ], 403);
-        }
-
-        // 3. Cari pengajuan berdasarkan ID
-        $leaveRequest = LeaveRequest::findOrFail($id);
-
-        // 4. Pastikan pengajuan memiliki lampiran
-        if (!$leaveRequest->attachment_path) {
-            return response()->json([
-                'message' => 'Pengajuan ini tidak memiliki lampiran.',
-            ], 404);
-        }
-
-        // 5. Pastikan file berada di folder lampiran dan tersedia
-        $path = $leaveRequest->attachment_path;
-
-        if (
-            dirname($path) !== 'leave-attachments' ||
-            basename($path) === '' ||
-            !Storage::disk('private')->exists($path)
-        ) {
-            return response()->json([
-                'message' => 'File lampiran tidak ditemukan.',
-            ], 404);
-        }
-
-        // 6. Kirim file kepada admin
-        return Storage::disk('private')->download($path);
-    }
+    // Kirim data yang diperlukan saja
+    return response()->json([
+        'message' => 'Detail pengajuan berhasil diambil.',
+        'data' => [
+            'id' => $leaveRequest->id,
+            'request_type' => $leaveRequest->request_type,
+            'start_date' => $leaveRequest->start_date?->format('Y-m-d'),
+            'end_date' => $leaveRequest->end_date?->format('Y-m-d'),
+            'reason' => $leaveRequest->reason,
+            'has_attachment' => !empty($leaveRequest->attachment_path),
+            'status' => $leaveRequest->status,
+            'review_notes' => $leaveRequest->review_notes,
+            'reviewer' => $leaveRequest->reviewer?->name,
+            'reviewed_at' => $leaveRequest->reviewed_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+            'created_at' => $leaveRequest->created_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+        ],
+    ], 200);
 }
 
+}

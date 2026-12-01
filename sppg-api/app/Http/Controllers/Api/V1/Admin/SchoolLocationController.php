@@ -19,6 +19,27 @@ class SchoolLocationController extends Controller
         return null;
     }
 
+    private function formatLocation(SchoolLocation $location): array
+    {
+        return [
+            'id' => $location->id,
+            'name' => $location->name,
+            'address' => $location->address,
+            'latitude' => $location->latitude,
+            'longitude' => $location->longitude,
+            'radius_meters' => (int) $location->radius_meters,
+            'is_active' => (bool) $location->is_active,
+            'created_at' => $location->created_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+            'updated_at' => $location->updated_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+        ];
+    }
+
     // Melihat konfigurasi lokasi sekolah
     public function show(Request $request)
     {
@@ -36,7 +57,7 @@ class SchoolLocationController extends Controller
 
         return response()->json([
             'message' => 'Data lokasi sekolah berhasil diambil.',
-            'data' => $location,
+            'data' => $this->formatLocation($location),
         ]);
     }
 
@@ -65,7 +86,7 @@ class SchoolLocationController extends Controller
 
         return response()->json([
             'message' => 'Konfigurasi lokasi sekolah berhasil diperbarui.',
-            'data' => $location,
+            'data' => $this->formatLocation($location),
         ]);
     }
 }

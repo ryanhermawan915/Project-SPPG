@@ -27,8 +27,6 @@ class User extends Authenticatable
         'password',
         'role',
         'account_status',
-        'approved_by',
-        'approved_at',
         'must_change_password',
         
     ];
@@ -58,7 +56,7 @@ class User extends Authenticatable
         ];
     }
 
-        public function employeeProfile(): HasOne
+    public function employeeProfile(): HasOne
     {
         return $this->hasOne(EmployeeProfile::class);
     }

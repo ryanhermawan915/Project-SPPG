@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\LeaveRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use App\Models\AttendanceRecord;
 use App\Models\WorkSchedule;
 use Carbon\CarbonPeriod;
@@ -83,9 +84,15 @@ class LeaveRequestController extends Controller
                 'review_notes' => $item->review_notes,
 
                 'reviewer' => $item->reviewer?->name,
-                'reviewed_at' => $item->reviewed_at,
+                'reviewed_at' => $item->reviewed_at
+                    ?->copy()
+                    ->timezone(config('app.timezone'))
+                    ->toIso8601String(),
 
-                'created_at' => $item->created_at,
+                'created_at' => $item->created_at
+                    ?->copy()
+                    ->timezone(config('app.timezone'))
+                    ->toIso8601String(),
             ];
         });
 
@@ -143,14 +150,64 @@ public function show(Request $request, $id)
             'review_notes' => $leaveRequest->review_notes,
 
             'reviewer' => $leaveRequest->reviewer?->name,
-            'reviewed_at' => $leaveRequest->reviewed_at,
+            'reviewed_at' => $leaveRequest->reviewed_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
 
-            'created_at' => $leaveRequest->created_at,
+            'created_at' => $leaveRequest->created_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
         ],
     ]);
 }
 
 
+/**
+ * Mengunduh lampiran pengajuan izin atau sakit.
+ * Hanya dapat diakses oleh admin aktif.
+ */
+public function downloadAttachment(Request $request, $id)
+{
+    $admin = $request->user();
+
+    // Pastikan hanya admin aktif yang dapat mengakses.
+    if (
+        $admin->role !== 'admin' ||
+        $admin->account_status !== 'active'
+    ) {
+        return response()->json([
+            'message' => 'Hanya admin aktif yang dapat mengunduh lampiran.',
+        ], 403);
+    }
+
+    // Cari pengajuan.
+    $leaveRequest = LeaveRequest::findOrFail($id);
+
+    // Pastikan pengajuan memiliki lampiran.
+    if (!$leaveRequest->attachment_path) {
+        return response()->json([
+            'message' => 'Pengajuan ini tidak memiliki lampiran.',
+        ], 404);
+    }
+
+    // Pastikan file berada di folder yang benar dan tersedia.
+    $path = $leaveRequest->attachment_path;
+
+    if (
+        dirname($path) !== 'leave-attachments' ||
+        basename($path) === '' ||
+        !Storage::disk('private')->exists($path)
+    ) {
+        return response()->json([
+            'message' => 'File lampiran tidak ditemukan.',
+        ], 404);
+    }
+
+    // Kirim file kepada admin.
+    return Storage::disk('private')->download($path);
+}
 
 /**
  * Menyetujui pengajuan izin atau sakit
@@ -301,7 +358,10 @@ public function approve(Request $request, $id)
             'status' => $result['leave_request']->status,
             'review_notes' => $result['leave_request']->review_notes,
             'reviewer' => $admin->name,
-            'reviewed_at' => $result['leave_request']->reviewed_at,
+            'reviewed_at' => $result['leave_request']->reviewed_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
             'attendance_summary' => $result['attendance_summary'],
         ],
     ]);
@@ -352,7 +412,10 @@ public function reject(Request $request, $id)
                 'status' => $leaveRequest->status,
                 'review_notes' => $leaveRequest->review_notes,
                 'reviewer' => $admin->name,
-                'reviewed_at' => $leaveRequest->reviewed_at,
+                'reviewed_at' => $leaveRequest->reviewed_at
+                    ?->copy()
+                    ->timezone(config('app.timezone'))
+                    ->toIso8601String(),
             ],
         ]);
     });

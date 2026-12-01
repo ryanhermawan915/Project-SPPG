@@ -46,7 +46,6 @@ class EmployeeController extends Controller
                 'role' => 'employee',
                 'account_status' => 'active',
                 'must_change_password' => true,
-                'password_changed_at' => null,
             ]);
 
             $user->employeeProfile()->create([
@@ -101,7 +100,10 @@ class EmployeeController extends Controller
                     'position' => $profile?->position,
                     'phone' => $profile?->phone,
                     'address' => $profile?->address,
-                    'created_at' => $employee->created_at,
+                    'created_at' => $employee->created_at
+                        ?->copy()
+                        ->timezone(config('app.timezone'))
+                        ->toIso8601String(),
                 ];
             }),
             'pagination' => [
@@ -150,22 +152,33 @@ class EmployeeController extends Controller
                 'employee_number' => $profile?->employee_number,
                 'position' => $profile?->position,
                 'phone' => $profile?->phone,
-                'address' => $profile?->address,
-                'approved_by' => $employee->approved_by,
-                'approved_at' => $employee->approved_at,
-                'created_at' => $employee->created_at,
+                'address' => $profile?->address
+                    ?->copy()
+                    ->timezone(config('app.timezone'))
+                    ->toIso8601String(),
+
+                'created_at' => $employee->created_at
+                    ?->copy()
+                    ->timezone(config('app.timezone'))
+                    ->toIso8601String(),
 
                 'face_profile' => $faceProfile ? [
                     'id' => $faceProfile->id,
                     'is_active' => $faceProfile->is_active,
                     'model_version' => $faceProfile->model_version,
-                    'registered_at' => $faceProfile->registered_at,
+                    'registered_at' => $faceProfile->registered_at
+                        ?->copy()
+                        ->timezone(config('app.timezone'))
+                        ->toIso8601String(),
                     'total_images' => $faceProfile->images->count(),
                     'images' => $faceProfile->images->map(function ($image) {
                         return [
                             'id' => $image->id,
                             'angle' => $image->angle,
-                            'created_at' => $image->created_at,
+                            'created_at' => $image->created_at
+                                ?->copy()
+                                ->timezone(config('app.timezone'))
+                                ->toIso8601String(),
                         ];
                     })->values(),
                 ] : null,
@@ -353,7 +366,10 @@ class EmployeeController extends Controller
                     return [
                         'id' => $image->id,
                         'angle' => $image->angle,
-                        'created_at' => $image->created_at,
+                        'created_at' => $image->created_at
+                            ?->copy()
+                            ->timezone(config('app.timezone'))
+                            ->toIso8601String(),
                     ];
                 }),
             ],

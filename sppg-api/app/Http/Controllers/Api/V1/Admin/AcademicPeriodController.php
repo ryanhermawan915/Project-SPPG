@@ -22,6 +22,29 @@ class AcademicPeriodController extends Controller
         return null;
     }
 
+    /**
+     * Menyeragamkan format data periode akademik.
+     */
+    private function formatPeriod(AcademicPeriod $period): array
+    {
+        return [
+            'id' => $period->id,
+            'academic_year' => $period->academic_year,
+            'semester' => $period->semester,
+            'start_date' => $period->start_date?->format('Y-m-d'),
+            'end_date' => $period->end_date?->format('Y-m-d'),
+            'is_active' => $period->is_active,
+            'created_at' => $period->created_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+            'updated_at' => $period->updated_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+        ];
+    }
+
     public function index(Request $request): JsonResponse
     {
         if ($error = $this->ensureAdmin($request)) {
@@ -34,7 +57,9 @@ class AcademicPeriodController extends Controller
 
         return response()->json([
             'message' => 'Daftar periode akademik berhasil diambil.',
-            'data' => $periods->items(),
+            'data' => collect($periods->items())
+                ->map(fn ($period) => $this->formatPeriod($period))
+                ->values(),
             'pagination' => [
                 'current_page' => $periods->currentPage(),
                 'last_page' => $periods->lastPage(),
@@ -60,7 +85,7 @@ class AcademicPeriodController extends Controller
 
         return response()->json([
             'message' => 'Detail periode akademik berhasil diambil.',
-            'data' => $period,
+            'data' => $this->formatPeriod($period),
         ]);
     }
 
@@ -101,7 +126,7 @@ class AcademicPeriodController extends Controller
 
         return response()->json([
             'message' => 'Periode akademik berhasil ditambahkan.',
-            'data' => $period,
+            'data' => $this->formatPeriod($period),
         ], 201);
     }
 
@@ -163,10 +188,10 @@ class AcademicPeriodController extends Controller
 
         return response()->json([
             'message' => 'Periode akademik berhasil diperbarui.',
-            'data' => $period->fresh(),
+            'data' => $this->formatPeriod($period->fresh()),
         ]);
     }
-    
+
     public function activate(Request $request, int $id): JsonResponse
     {
         if ($error = $this->ensureAdmin($request)) {
@@ -182,12 +207,10 @@ class AcademicPeriodController extends Controller
         }
 
         DB::transaction(function () use ($period) {
-            // Nonaktifkan semua periode akademik.
             AcademicPeriod::query()->update([
                 'is_active' => false,
             ]);
 
-            // Aktifkan periode yang dipilih.
             $period->update([
                 'is_active' => true,
             ]);
@@ -195,7 +218,7 @@ class AcademicPeriodController extends Controller
 
         return response()->json([
             'message' => 'Periode akademik berhasil diaktifkan.',
-            'data' => $period->fresh(),
+            'data' => $this->formatPeriod($period->fresh()),
         ]);
     }
 
@@ -213,11 +236,13 @@ class AcademicPeriodController extends Controller
             ], 404);
         }
 
-        $period->update(['is_active' => false]);
+        $period->update([
+            'is_active' => false,
+        ]);
 
         return response()->json([
             'message' => 'Periode akademik berhasil dinonaktifkan.',
-            'data' => $period->fresh(),
+            'data' => $this->formatPeriod($period->fresh()),
         ]);
     }
 }

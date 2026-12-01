@@ -304,10 +304,40 @@ public function history(Request $request)
         ->orderByDesc('attendance_date')
         ->paginate(10);
 
-    // 8. Kirim respons
+    // 8. Format data sebelum dikirim
+    $data = $attendance->getCollection()->map(function ($item) {
+        return [
+            'id' => $item->id,
+            'attendance_date' => $item->attendance_date->format('Y-m-d'),
+            'check_in_time' => $item->check_in_time,
+            'check_out_time' => $item->check_out_time,
+            'status' => $item->status,
+            'notes' => $item->notes,
+
+            'work_schedule' => $item->workSchedule ? [
+                'id' => $item->workSchedule->id,
+                'name' => $item->workSchedule->name,
+                'start_time' => $item->workSchedule->start_time,
+                'end_time' => $item->workSchedule->end_time,
+                'late_tolerance_minutes' => $item->workSchedule->late_tolerance_minutes,
+            ] : null,
+
+            'created_at' => $item->created_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+
+            'updated_at' => $item->updated_at
+                ?->copy()
+                ->timezone(config('app.timezone'))
+                ->toIso8601String(),
+        ];
+    });
+
+    // 9. Kirim respons
     return response()->json([
         'message' => 'Riwayat presensi berhasil diambil.',
-        'data' => $attendance->items(),
+        'data' => $data,
         'pagination' => [
             'current_page' => $attendance->currentPage(),
             'last_page' => $attendance->lastPage(),
@@ -342,11 +372,39 @@ public function today(Request $request)
         ->whereDate('attendance_date', $today)
         ->first();
 
-    // 5. Kirim respons
+    // 5. Format data presensi
+    $data = $attendance ? [
+        'id' => $attendance->id,
+        'attendance_date' => $attendance->attendance_date->format('Y-m-d'),
+        'check_in_time' => $attendance->check_in_time,
+        'check_out_time' => $attendance->check_out_time,
+        'status' => $attendance->status,
+        'notes' => $attendance->notes,
+
+        'work_schedule' => $attendance->workSchedule ? [
+            'id' => $attendance->workSchedule->id,
+            'name' => $attendance->workSchedule->name,
+            'start_time' => $attendance->workSchedule->start_time,
+            'end_time' => $attendance->workSchedule->end_time,
+            'late_tolerance_minutes' => $attendance->workSchedule->late_tolerance_minutes,
+        ] : null,
+
+        'created_at' => $attendance->created_at
+            ?->copy()
+            ->timezone(config('app.timezone'))
+            ->toIso8601String(),
+
+        'updated_at' => $attendance->updated_at
+            ?->copy()
+            ->timezone(config('app.timezone'))
+            ->toIso8601String(),
+    ] : null;
+
+    // 6. Kirim respons
     return response()->json([
         'message' => 'Data presensi hari ini berhasil diambil.',
         'date' => $today,
-        'data' => $attendance,
+        'data' => $data,
     ], 200);
 }
 

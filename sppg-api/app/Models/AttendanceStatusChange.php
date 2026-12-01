@@ -2,8 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\AttendanceStatusChange;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -16,6 +14,14 @@ class AttendanceStatusChange extends Model
         'new_status',
         'reason',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ];
+    }
 
     public function attendanceRecord(): BelongsTo
     {
