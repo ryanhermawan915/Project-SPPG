@@ -2,8 +2,10 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/api_client.dart';
 import '../../../core/services/face_detection_service.dart';
 import '../../../core/services/geofence_service.dart';
+import '../../../data/repositories/attendance_repository.dart';
 
 class ScanPresencePage extends StatefulWidget {
   const ScanPresencePage({super.key});
@@ -123,7 +125,27 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
 
       // 4. Tentukan sukses
       if (faces.isNotEmpty && loc.isInside) {
-        _showSuccessDialog();
+        // Wajah & lokasi valid -> kirim ke server
+        try {
+          if (_selectedMode == 'Berangkat') {
+            await AttendanceRepository.checkIn(
+              photoPath: photo.path,
+              latitude: loc.userLat!,
+              longitude: loc.userLng!,
+            );
+          } else {
+            await AttendanceRepository.checkOut(
+              photoPath: photo.path,
+              latitude: loc.userLat!,
+              longitude: loc.userLng!,
+            );
+          }
+          if (!mounted) return;
+          _showSuccessDialog();
+        } on ApiException catch (e) {
+          if (!mounted) return;
+          _showApiErrorDialog(e.message);
+        }
       } else {
         _showFailureDialog(faces.isEmpty, loc.isInside);
       }
@@ -163,6 +185,28 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
               Navigator.pop(context);
             },
             child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showApiErrorDialog(String message) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(Icons.error, color: AppColors.danger),
+            const SizedBox(width: 8),
+            const Text('Presensi Gagal'),
+          ],
+        ),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Coba Lagi'),
           ),
         ],
       ),

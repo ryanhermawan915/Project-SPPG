@@ -1,0 +1,27 @@
+/// Semua alamat API ada di sini. Ubah [baseUrl] sesuai server backend.
+class ApiConstants {
+  ApiConstants._();
+
+  /// Emulator Android: pakai 10.0.2.2 untuk mengakses localhost komputer.
+  /// HP asli: pakai IP komputer (contoh http://192.168.1.10:8000) atau domain server.
+  static const String baseUrl = 'http://10.0.2.2:8000';
+  static const String prefix = '/api/v1';
+
+  // A. Auth
+  static const String login = '/auth/login';
+  static const String me = '/auth/me';
+  static const String changePassword = '/auth/change-password';
+  static const String logout = '/auth/logout';
+
+  // G. Presensi pegawai
+  static const String checkIn = '/attendance/check-in';
+  static const String checkOut = '/attendance/check-out';
+  static const String attendanceToday = '/attendance/today';
+  static const String attendanceHistory = '/attendance/history';
+
+  // I. Pengajuan izin dan sakit
+  static const String leaveRequests = '/leave-requests';
+
+  // J. Dashboard
+  static const String dashboard = '/dashboard';
+}

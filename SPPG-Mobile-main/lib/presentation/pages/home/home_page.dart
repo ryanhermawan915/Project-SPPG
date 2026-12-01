@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../data/dummy/dummy_data.dart';
+import '../../../core/services/api_client.dart';
+import '../../../data/models/dashboard_model.dart';
+import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/dashboard_repository.dart';
 import '../../widgets/attendance_chart.dart';
 import '../../widgets/custom_bottom_nav_bar.dart';
 import '../../widgets/profile_header.dart'; // Import header reusable
@@ -18,6 +21,15 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Muat data akun (GET /auth/me) untuk header & halaman profil.
+    // Error diabaikan di sini; kalau token tidak valid, ApiClient
+    // otomatis mengarahkan ke halaman login.
+    AuthRepository.me().then((_) {}, onError: (_) {});
+  }
 
   final List<Widget> _pages = const [
     _DashboardContent(),
@@ -46,8 +58,40 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-class _DashboardContent extends StatelessWidget {
+class _DashboardContent extends StatefulWidget {
   const _DashboardContent();
+
+  @override
+  State<_DashboardContent> createState() => _DashboardContentState();
+}
+
+class _DashboardContentState extends State<_DashboardContent> {
+  DashboardModel? _data;
+  String? _error;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final data = await DashboardRepository.get();
+      if (!mounted) return;
+      setState(() => _data = data);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +131,30 @@ class _DashboardContent extends StatelessWidget {
                             ),
                       ),
                       const SizedBox(height: 16),
-                      AttendanceChart(data: DummyData.chartData),
+                      if (_isLoading)
+                        const SizedBox(
+                          height: 220,
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (_error != null)
+                        SizedBox(
+                          height: 220,
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_error!, textAlign: TextAlign.center),
+                                const SizedBox(height: 8),
+                                TextButton(
+                                  onPressed: _load,
+                                  child: const Text('Coba Lagi'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        AttendanceChart(data: _data!.chartData),
                     ],
                   ),
                 ),
@@ -99,14 +166,14 @@ class _DashboardContent extends StatelessWidget {
                     Expanded(
                       child: _InfoCard(
                         label: 'Semester',
-                        value: 'Ganjil',
+                        value: _data?.semester ?? '-',
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: _InfoCard(
                         label: 'Tahun Ajaran',
-                        value: '2026/2027',
+                        value: _data?.tahunAjaran ?? '-',
                       ),
                     ),
                   ],

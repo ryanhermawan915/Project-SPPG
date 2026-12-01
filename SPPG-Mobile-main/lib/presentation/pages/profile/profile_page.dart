@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../data/dummy/dummy_data.dart';
+import '../../../core/services/user_session.dart';
+import '../../../data/models/user_model.dart';
+import '../../../data/repositories/auth_repository.dart';
 import '../../routes/app_router.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -39,8 +40,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
 
     if (confirm == true) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('isLoggedIn', false);
+      await AuthRepository.logout();
       if (context.mounted) {
         Navigator.pushNamedAndRemoveUntil(
           context,
@@ -53,8 +53,14 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final user = DummyData.currentUser;
+    return ValueListenableBuilder<UserModel?>(
+      valueListenable: UserSession.user,
+      builder: (context, value, _) =>
+          _buildContent(context, value ?? UserModel.empty()),
+    );
+  }
 
+  Widget _buildContent(BuildContext context, UserModel user) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA), // Background abu-abu muda
       body: SafeArea(
@@ -84,8 +90,9 @@ class _ProfilePageState extends State<ProfilePage> {
                         CircleAvatar(
                           radius: 30,
                           backgroundColor: Colors.grey[300],
-                          backgroundImage: const NetworkImage(
-                            'https://i.pravatar.cc/150?img=11', // Foto dummy
+                          backgroundImage: NetworkImage(
+                            user.fotoProfil ??
+                                'https://i.pravatar.cc/150?img=11', // foto default
                           ),
                         ),
                         const SizedBox(width: 14),

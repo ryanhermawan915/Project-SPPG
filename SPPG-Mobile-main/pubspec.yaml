@@ -16,6 +16,9 @@ dependencies:
   intl: ^0.19.0
   fl_chart: ^0.69.0
 
+  # Tahap 5 - Koneksi ke API backend
+  http: ^1.2.0
+
   # Tahap 4 - Kamera, Face Detection, Geofencing
   camera: ^0.10.6
   google_mlkit_face_detection: ^0.11.0
