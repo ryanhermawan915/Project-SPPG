@@ -7,23 +7,24 @@ import Verifikasi from "../pages/Verifikasi";
 import DataGuru from "../pages/DataGuru";
 import KotakMasuk from "../pages/KotakMasuk";
 import Jadwal from "../pages/Jadwal";
+import PengaturanGeofence from "../pages/PengaturanGeofence"; // ← BARU
 
 export const router = createBrowserRouter([
-    { path: "/login", element: <Login /> },
-    {
-        path: "/",
-        element: (
-        <ProtectedRoute>
-            <AdminLayout />
-        </ProtectedRoute>
-        ),
-        children: [
-        { index: true, element: <Dashboard /> },
-        { path: "verifikasi", element: <Verifikasi /> },
-        { path: "data-guru", element: <DataGuru /> },
-        { path: "kotak-masuk", element: <KotakMasuk /> },
-        { path: "jadwal", element: <Jadwal /> },
-        { path: "*", element: <Navigate to="/" replace /> },
-        ],
-    },
+  { path: "/login", element: <Login /> },
+  {
+    path: "/",
+    element: (
+      <ProtectedRoute>
+        <AdminLayout />
+      </ProtectedRoute>
+    ),
+    children: [
+      { path: "dashboard", element: <Dashboard /> },              // ← sesuaikan
+      { path: "verifikasi", element: <Verifikasi /> },
+      { path: "data-guru", element: <DataGuru /> },
+      { path: "kotak-masuk", element: <KotakMasuk /> },
+      { path: "jadwal", element: <Jadwal /> },
+      { path: "pengaturan-geofence", element: <PengaturanGeofence /> }, // ← BARU
+    ],
+  },
 ]);

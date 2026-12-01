@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
 import Input from '../components/Input';
-import { ShieldCheck, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 
 export default function LoginAdmin() {
   const [email, setEmail] = useState('');
@@ -39,28 +39,55 @@ export default function LoginAdmin() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-navy-700 via-navy-500 to-navy-700 relative overflow-hidden">
-      {/* Dekorasi titik */}
+    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100">
+      {/* ================= DEKORASI LATAR ================= */}
+      {/* Lingkaran blur lembut */}
+      <div className="pointer-events-none absolute -top-40 -left-40 w-[30rem] h-[30rem] rounded-full bg-blue-300/30 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-40 -right-40 w-[30rem] h-[30rem] rounded-full bg-blue-400/20 blur-3xl" />
+      {/* Grid titik halus */}
       <div
-        className="absolute inset-0 opacity-10"
-        style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '24px 24px' }}
+        className="pointer-events-none absolute inset-0 opacity-[0.35]"
+        style={{
+          backgroundImage:
+            'radial-gradient(circle, rgb(37 99 235 / 0.15) 1px, transparent 1px)',
+          backgroundSize: '22px 22px',
+        }}
       />
 
+      {/* ================= CARD UTAMA ================= */}
       <div className="relative w-full max-w-md">
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center gap-2 mb-2">
-            <ShieldCheck size={28} className="text-white" />
-            <span className="text-white font-extrabold text-2xl">SPPG Admin</span>
+        {/* Logo + nama sistem (di atas card) */}
+        <div className="flex flex-col items-center mb-6">
+          <div className="w-20 h-20 rounded-2xl bg-white shadow-lg shadow-blue-200/60 ring-1 ring-slate-200 flex items-center justify-center mb-3 overflow-hidden">
+            <img
+              src="/logo-sppg.png"
+              alt="Logo SPPG"
+              className="w-20 h-20 object-contain"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+                const fallback = e.currentTarget.nextElementSibling;
+                if (fallback) fallback.style.display = 'flex';
+              }}
+            />
+            <span
+              style={{ display: 'none' }}
+              className="w-full h-full items-center justify-center text-blue-600 font-extrabold text-2xl"
+            >
+              S
+            </span>
           </div>
-          <p className="text-white/70 text-sm">Sistem Pengelola Presensi Guru & Karyawan</p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-2xl p-8">
-          <h2 className="text-2xl font-bold text-gray-900 mb-1">Masuk Admin</h2>
-          <p className="text-sm text-gray-500 mb-6">Khusus administrator sekolah.</p>
+        {/* Card form */}
+        <div className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-xl shadow-slate-300/40 border border-slate-200 p-6 sm:p-8">
+          <div className="mb-6">
+            <h1 className="text-2xl font-bold text-slate-900">Masuk Admin</h1>
+            <p className="text-sm text-slate-500 mt-1">Khusus administrator sekolah.</p>
+          </div>
 
+          {/* Error server/form */}
           {errors.form && (
-            <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700 flex items-start gap-2">
+            <div className="mb-5 flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
               <AlertCircle size={18} className="shrink-0 mt-0.5" />
               <span>{errors.form}</span>
             </div>
@@ -72,7 +99,10 @@ export default function LoginAdmin() {
               type="email"
               placeholder="admin@sekolah.sch.id"
               value={email}
-              onChange={(e) => { setEmail(e.target.value); setErrors({ ...errors, email: undefined, form: undefined }); }}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setErrors({ ...errors, email: undefined, form: undefined });
+              }}
               error={errors.email}
             />
             <Input
@@ -81,7 +111,10 @@ export default function LoginAdmin() {
               placeholder="••••••••"
               showPasswordToggle
               value={password}
-              onChange={(e) => { setPassword(e.target.value); setErrors({ ...errors, password: undefined, form: undefined }); }}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setErrors({ ...errors, password: undefined, form: undefined });
+              }}
               error={errors.password}
             />
             <Button type="submit" size="lg" loading={loading}>
@@ -89,12 +122,26 @@ export default function LoginAdmin() {
             </Button>
           </form>
 
-          <div className="mt-6 p-3 rounded-xl bg-navy-50 border border-navy-100 text-xs text-navy-700">
-            <p className="font-semibold mb-1">Kredensial demo:</p>
-            <p>Email: <code className="font-mono">admin@sekolah.sch.id</code></p>
-            <p>Password: <code className="font-mono">admin123</code></p>
+          {/* Kotak kredensial demo */}
+          <div className="mt-6 p-3 rounded-xl bg-blue-50 border border-blue-100 text-xs text-slate-700">
+            <p className="font-semibold text-blue-700 mb-1">Kredensial demo</p>
+            <p>
+              Email: <code className="font-mono text-slate-900">admin@sekolah.sch.id</code>
+            </p>
+            <p>
+              Password: <code className="font-mono text-slate-900">admin123</code>
+            </p>
           </div>
+
+          <p className="mt-4 text-center text-[11px] text-slate-400">
+            Tidak ada registrasi. Hubungi administrator sekolah jika akun belum tersedia.
+          </p>
         </div>
+
+        {/* Copyright */}
+        <p className="mt-6 text-center text-xs text-slate-400">
+          © {new Date().getFullYear()} SPPG · Semua hak dilindungi
+        </p>
       </div>
     </div>
   );

@@ -1,15 +1,31 @@
 import { useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, Plus, Pencil, UserCheck, UserX, CheckCircle2, PowerOff, Power } from 'lucide-react';
 import Card from '../components/Card';
 import Badge from '../components/Badge';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import { initialGuru } from '../data/dummyData';
+import { useEffect } from 'react'; 
+
 
 export default function DataGuru() {
   const [guru, setGuru] = useState(initialGuru);
+    const navigate = useNavigate();   // ← BARU
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('semua');
+  const [searchParams] = useSearchParams();
+  const statusFromUrl = searchParams.get('status');
+
+  // Validasi: hanya izinkan nilai yang dikenal
+  const VALID_FILTERS = ['semua', 'aktif', 'pending', 'nonaktif'];
+  const initialFilter = VALID_FILTERS.includes(statusFromUrl) ? statusFromUrl : 'semua';
+
+  const [filter, setFilter] = useState(initialFilter);
+  useEffect(() => {
+  if (VALID_FILTERS.includes(statusFromUrl)) {
+    setFilter(statusFromUrl);
+  }
+}, [statusFromUrl]);
   const [toast, setToast] = useState(null);
   const [confirm, setConfirm] = useState(null);
 
@@ -69,7 +85,7 @@ export default function DataGuru() {
                 {f === 'semua' ? 'Semua' : f}
               </button>
             ))}
-            <Button className="!w-auto !h-10">
+            <Button className="!w-auto !h-10" onClick={() => navigate('/tambah-guru')}>
               <Plus size={16} /> Tambah
             </Button>
           </div>

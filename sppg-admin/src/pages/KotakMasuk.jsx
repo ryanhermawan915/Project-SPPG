@@ -5,6 +5,7 @@ import Badge from '../components/Badge';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import { initialPengajuan } from '../data/dummyData';
+import DownloadButton from '../components/ui/DownloadButton';
 
 export default function KotakMasuk() {
   const [pengajuan, setPengajuan] = useState(initialPengajuan);
@@ -137,18 +138,29 @@ export default function KotakMasuk() {
                 <p className="text-sm text-gray-800 bg-gray-50 p-3 rounded-xl">{detail.alasan}</p>
               </div>
 
+              {/* ============ LAMPIRAN + TOMBOL DOWNLOAD ============ */}
               <div>
                 <p className="text-xs text-gray-400 mb-1">Lampiran</p>
-                {detail.lampiran ? (
+                {detail.lampiran ? ( // ⚠️ SESUAIKAN nama field jika beda
                   <div className="flex items-center gap-2 p-3 rounded-xl border border-gray-200 bg-white">
-                    <FileText size={18} className="text-navy-500" />
-                    <span className="text-sm text-gray-700 flex-1 truncate">{detail.lampiran}</span>
-                    <button className="text-xs text-navy-500 font-semibold hover:underline">Lihat</button>
+                    <FileText size={18} className="text-navy-500 shrink-0" />
+                    <span className="text-sm text-gray-700 flex-1 truncate" title={detail.lampiran}>
+                      {String(detail.lampiran).split('/').pop()}
+                    </span>
+                    <DownloadButton
+                      lampiran={detail.lampiran} // ⚠️ SESUAIKAN nama field jika beda
+                      label="Unduh"
+                      onError={(msg) => {
+                        setToast(msg);
+                        setTimeout(() => setToast(null), 3000);
+                      }}
+                    />
                   </div>
                 ) : (
                   <p className="text-sm text-gray-500">Tidak ada lampiran.</p>
                 )}
               </div>
+              {/* ================================================== */}
 
               {detail.status === 'Menunggu' ? (
                 <>

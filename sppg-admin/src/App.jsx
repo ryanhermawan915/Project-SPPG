@@ -8,6 +8,8 @@ import DataGuru from './pages/DataGuru';
 import VerifikasiPresensi from './pages/VerifikasiPresensi';
 import KotakMasuk from './pages/KotakMasuk';
 import ManajemenJadwal from './pages/ManajemenJadwal';
+import PengaturanGeofence from './pages/PengaturanGeofence';
+import TambahGuru from './pages/TambahGuru'; // ← BARU
 
 /**
  * ProtectedAdmin:
@@ -32,11 +34,13 @@ export default function App() {
           <AdminLayout />
         </ProtectedAdmin>
       }>
-        <Route path="/dashboard"   element={<Dashboard />} />
-        <Route path="/data-guru"   element={<DataGuru />} />
-        <Route path="/verifikasi"  element={<VerifikasiPresensi />} />
-        <Route path="/kotak-masuk" element={<KotakMasuk />} />
-        <Route path="/jadwal"      element={<ManajemenJadwal />} />
+        <Route path="/dashboard"           element={<Dashboard />} />
+        <Route path="/data-guru"           element={<DataGuru />} />
+        <Route path="/verifikasi"          element={<VerifikasiPresensi />} />
+        <Route path="/kotak-masuk"         element={<KotakMasuk />} />
+        <Route path="/jadwal"              element={<ManajemenJadwal />} />
+        <Route path="/pengaturan-geofence" element={<PengaturanGeofence />} />
+        <Route path="/tambah-guru"         element={<TambahGuru />} /> {/* ← BARU */}
       </Route>
 
       {/* Default redirect */}

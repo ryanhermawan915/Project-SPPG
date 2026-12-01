@@ -1,15 +1,19 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, ClipboardCheck, Mail, Calendar, LogOut, ShieldCheck } from 'lucide-react';
+import {
+  LayoutDashboard, Users, ClipboardCheck, Mail, Calendar, MapPin,
+  LogOut, ShieldCheck,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import Modal from './Modal';
 
 const menus = [
-  { to: '/dashboard',   label: 'Dashboard',            icon: LayoutDashboard },
-  { to: '/data-guru',   label: 'Data Guru & Karyawan', icon: Users },
-  { to: '/verifikasi',  label: 'Verifikasi Presensi',  icon: ClipboardCheck },
-  { to: '/kotak-masuk', label: 'Kotak Masuk',          icon: Mail },
-  { to: '/jadwal',      label: 'Manajemen Jadwal',     icon: Calendar },
+  { to: '/dashboard',           label: 'Dashboard',             icon: LayoutDashboard },
+  { to: '/data-guru',           label: 'Data Guru & Karyawan',  icon: Users },
+  { to: '/verifikasi',          label: 'Verifikasi Presensi',   icon: ClipboardCheck },
+  { to: '/kotak-masuk',         label: 'Kotak Masuk',           icon: Mail },
+  { to: '/jadwal',              label: 'Manajemen Jadwal',      icon: Calendar },
+  { to: '/pengaturan-geofence', label: 'Lokasi Presensi',       icon: MapPin },
 ];
 
 export default function Sidebar() {
@@ -26,18 +30,31 @@ export default function Sidebar() {
     <>
       {/* fixed left, lebar 64 (256px), full height */}
       <aside className="fixed top-0 left-0 w-64 h-screen bg-white border-r border-gray-200 flex flex-col z-40">
-        {/* Brand */}
+        {/* ================= Brand ================= */}
         <div className="h-16 flex items-center gap-3 px-5 border-b border-gray-100 shrink-0">
-          <div className="w-9 h-9 rounded-xl bg-navy-500 flex items-center justify-center">
-            <ShieldCheck size={20} className="text-white" />
+          {/* Logo gambar, fallback ke ikon shield jika file belum ada */}
+          <div className="w-10 h-10 rounded-xl bg-navy-50 ring-1 ring-navy-100 flex items-center justify-center overflow-hidden shrink-0">
+            <img
+              src="/logo-sppg.png"
+              alt="Logo SPPG"
+              className="w-8 h-8 object-contain"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+                e.currentTarget.nextElementSibling.style.display = 'flex';
+              }}
+            />
+            <ShieldCheck
+              size={20}
+              className="text-navy-700 hidden"
+            />
           </div>
-          <div>
-            <p className="font-extrabold text-gray-900 leading-tight">SPPG Admin</p>
-            <p className="text-[11px] text-gray-500">Presensi Guru & Karyawan</p>
+          <div className="min-w-0">
+            <p className="font-extrabold text-gray-900 leading-tight truncate">SPPG Admin</p>
+            <p className="text-[11px] text-gray-500 truncate">Presensi Guru &amp; Karyawan</p>
           </div>
         </div>
 
-        {/* Menu */}
+        {/* ================= Menu ================= */}
         <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
           {menus.map(({ to, label, icon: Icon }) => (
             <NavLink
@@ -57,27 +74,40 @@ export default function Sidebar() {
           ))}
         </nav>
 
-        {/* User + Logout */}
-        <div className="border-t border-gray-100 p-3 shrink-0">
-          <div className="flex items-center gap-3 px-2 py-2 mb-1">
-            <div className="w-9 h-9 rounded-full bg-navy-100 text-navy-700 flex items-center justify-center font-bold text-sm">
-              {user?.name?.[0] ?? 'A'}
+        {/* ================= User + Logout ================= */}
+        <div className="border-t border-gray-100 p-3 shrink-0 space-y-2">
+          {/* Info user */}
+          <div className="flex items-center gap-3 px-2 py-2">
+            <div className="w-9 h-9 rounded-full bg-navy-100 text-navy-700 flex items-center justify-center font-bold text-sm shrink-0">
+              {user?.name?.[0]?.toUpperCase() ?? 'A'}
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-gray-900 truncate">{user?.name ?? 'Admin'}</p>
               <p className="text-[11px] text-gray-500 truncate">{user?.email ?? '-'}</p>
             </div>
           </div>
+
+          {/* Tombol logout yang lebih rapi */}
           <button
+            type="button"
             onClick={() => setLogoutOpen(true)}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-danger hover:bg-red-50 transition"
+            className="group w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold
+                       text-red-600 bg-red-50 border border-red-100
+                       hover:bg-red-100 hover:border-red-200 hover:text-red-700
+                       focus:outline-none focus:ring-2 focus:ring-red-200
+                       active:scale-[.99] transition"
+            title="Keluar dari aplikasi"
           >
-            <LogOut size={18} />
-            <span>Keluar</span>
+            <span className="w-7 h-7 rounded-md bg-white text-red-600 flex items-center justify-center
+                             ring-1 ring-red-100 group-hover:ring-red-200 transition">
+              <LogOut size={15} />
+            </span>
+            <span className="flex-1 text-left">Logout</span>
           </button>
         </div>
       </aside>
 
+      {/* Konfirmasi logout — tidak diubah */}
       <Modal
         open={logoutOpen}
         title="Keluar dari aplikasi?"
