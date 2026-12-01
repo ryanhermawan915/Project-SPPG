@@ -1,11 +1,15 @@
 import { useLocation } from 'react-router-dom';
 
 const routeTitles = {
-  '/dashboard':   'Dashboard',
-  '/data-guru':   'Data Guru & Karyawan',
-  '/verifikasi':  'Verifikasi Presensi',
-  '/kotak-masuk': 'Kotak Masuk',
-  '/jadwal':      'Manajemen Jadwal',
+  '/dashboard':           'Dashboard',
+  '/data-guru':           'Data Guru & Karyawan',
+  '/tambah-guru':         'Tambah Guru & Karyawan',
+  '/periode':             'Periode Akademik',           // BARU
+  '/verifikasi':          'Verifikasi Presensi',
+  '/kotak-masuk':         'Kotak Masuk',
+  '/jadwal':              'Manajemen Jadwal',
+  '/pengaturan-geofence': 'Lokasi Presensi',            // BARU
+  '/ganti-password':      'Ganti Password',             // BARU
 };
 
 export default function Topbar() {

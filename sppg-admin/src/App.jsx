@@ -10,6 +10,8 @@ import KotakMasuk from './pages/KotakMasuk';
 import ManajemenJadwal from './pages/ManajemenJadwal';
 import PengaturanGeofence from './pages/PengaturanGeofence';
 import TambahGuru from './pages/TambahGuru'; // ← BARU
+import DataPeriode from './pages/DataPeriode';
+import GantiPassword from './pages/GantiPassword';
 
 /**
  * ProtectedAdmin:
@@ -41,6 +43,8 @@ export default function App() {
         <Route path="/jadwal"              element={<ManajemenJadwal />} />
         <Route path="/pengaturan-geofence" element={<PengaturanGeofence />} />
         <Route path="/tambah-guru"         element={<TambahGuru />} /> {/* ← BARU */}
+        <Route path="/periode"             element={<DataPeriode />} />
+        <Route path="/ganti-password"      element={<GantiPassword />} />
       </Route>
 
       {/* Default redirect */}

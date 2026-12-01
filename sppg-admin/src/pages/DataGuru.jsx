@@ -5,13 +5,18 @@ import Card from '../components/Card';
 import Badge from '../components/Badge';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
-import { initialGuru } from '../data/dummyData';
+import employeeService from '../services/employeeService';
 import { useEffect } from 'react'; 
 
 
 export default function DataGuru() {
-  const [guru, setGuru] = useState(initialGuru);
-    const navigate = useNavigate();   // ← BARU
+  const [guru, setGuru] = useState([]);
+  useEffect(() => {
+    employeeService.list()
+      .then((data) => setGuru(Array.isArray(data) ? data : data.items ?? []))
+      .catch(console.error);
+  }, []);
+  const navigate = useNavigate();   // ← BARU
   const [search, setSearch] = useState('');
   const [searchParams] = useSearchParams();
   const statusFromUrl = searchParams.get('status');

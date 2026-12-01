@@ -1,7 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, ClipboardCheck, Mail, Calendar, MapPin,
-  LogOut, ShieldCheck,
+  LogOut, ShieldCheck, CalendarRange, KeyRound,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -10,10 +10,12 @@ import Modal from './Modal';
 const menus = [
   { to: '/dashboard',           label: 'Dashboard',             icon: LayoutDashboard },
   { to: '/data-guru',           label: 'Data Guru & Karyawan',  icon: Users },
+  { to: '/periode',             label: 'Periode Akademik',      icon: CalendarRange },   // BARU
   { to: '/verifikasi',          label: 'Verifikasi Presensi',   icon: ClipboardCheck },
   { to: '/kotak-masuk',         label: 'Kotak Masuk',           icon: Mail },
   { to: '/jadwal',              label: 'Manajemen Jadwal',      icon: Calendar },
   { to: '/pengaturan-geofence', label: 'Lokasi Presensi',       icon: MapPin },
+  { to: '/ganti-password',      label: 'Ganti Password',        icon: KeyRound },        // BARU
 ];
 
 export default function Sidebar() {

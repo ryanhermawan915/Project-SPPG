@@ -1,27 +1,66 @@
-// Placeholder integrasi Laravel. JANGAN taruh secret/API key di frontend.
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
+// src/services/api.js
+import axios from 'axios';
 
-async function request(path, options = {}) {
-    if (!BASE_URL) throw new Error("API base URL belum dikonfigurasi (placeholder).");
-    const res = await fetch(`${BASE_URL}${path}`, {
-        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-        ...options,
-    });
-    if (!res.ok) throw new Error(`Request gagal: ${res.status}`);
-    return res.json();
-}
+/**
+ * Instance axios tunggal untuk SELURUH aplikasi.
+ * Semua service (authService, employeeService, dst) pakai instance ini.
+ *
+ * Set VITE_API_BASE_URL di .env, contoh:
+ *   VITE_API_BASE_URL=http://localhost:8000/api/v1
+ */
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
 
-export const api = {
-  // Nama/endpoint ini PLACEHOLDER — belum ditentukan PRD.
-    login: (payload) => request("/login", { method: "POST", body: JSON.stringify(payload) }),
-    logout: () => request("/logout", { method: "POST" }),
-    me: () => request("/me"),
-    getDashboard: () => request("/admin/dashboard"),
-    getVerifikasi: () => request("/admin/verifikasi"),
-    approveVerifikasi: (id, payload) => request(`/admin/verifikasi/${id}/approve`, { method: "POST", body: JSON.stringify(payload) }),
-    rejectVerifikasi: (id, payload) => request(`/admin/verifikasi/${id}/reject`, { method: "POST", body: JSON.stringify(payload) }),
-    getDataGuru: (params = "") => request(`/admin/guru${params}`),
-    getInbox: () => request("/admin/inbox"),
-    getJadwal: () => request("/admin/jadwal"),
-    saveJadwal: (payload) => request("/admin/jadwal", { method: "PUT", body: JSON.stringify(payload) }),
+const api = axios.create({
+  baseURL: BASE_URL,
+  headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  // withCredentials: true, // aktifkan jika pakai Laravel Sanctum cookie-based
+});
+
+/* ---------- Request interceptor: attach token ---------- */
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+/* ---------- Response interceptor: handle 401 ---------- */
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err.response?.status === 401) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+    }
+    return Promise.reject(err);
+  }
+);
+
+export default api;
+
+/* ============================================================
+ * BACKWARD COMPATIBILITY
+ * File lama meng-import: `import { api } from '../services/api'`
+ * Kita pertahankan export `api` agar tidak ada import yang rusak.
+ * TAPI: fungsi di bawah ini akan di-deprecate — pindah ke service modul.
+ * ============================================================ */
+export const apiLegacy = {
+  login: (payload) => api.post('/auth/login', payload).then((r) => r.data),
+  logout: () => api.post('/auth/logout').then((r) => r.data),
+  me: () => api.get('/auth/me').then((r) => r.data),
+  getDashboard: () => api.get('/admin/dashboard').then((r) => r.data),
+  getVerifikasi: () => api.get('/admin/attendance').then((r) => r.data),
+  approveVerifikasi: (id, payload) =>
+    api.patch(`/admin/attendance/${id}/status`, payload).then((r) => r.data),
+  rejectVerifikasi: (id, payload) =>
+    api.patch(`/admin/attendance/${id}/status`, payload).then((r) => r.data),
+  getDataGuru: (params = '') => api.get(`/admin/employees${params}`).then((r) => r.data),
+  getInbox: () => api.get('/admin/leave-requests').then((r) => r.data),
+  getJadwal: () => api.get('/admin/work-schedules').then((r) => r.data),
+  saveJadwal: (payload) => api.post('/admin/work-schedules', payload).then((r) => r.data),
 };
+
+// Tetap export nama lama `api` agar kompatibel
+export { apiLegacy as api };

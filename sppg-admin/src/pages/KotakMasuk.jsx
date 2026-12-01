@@ -1,19 +1,86 @@
-import { useMemo, useState } from 'react';
+// src/pages/KotakMasuk.jsx
+import { useEffect, useMemo, useState } from 'react';
 import { FileText, CheckCircle2, XCircle, Inbox } from 'lucide-react';
 import Card from '../components/Card';
 import Badge from '../components/Badge';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
-import { initialPengajuan } from '../data/dummyData';
 import DownloadButton from '../components/ui/DownloadButton';
+import leaveRequestService from '../services/leaveRequestService';
+
+/* ---------- Normalizer: dukung field Indonesia & English ---------- */
+const pick = (o, ...keys) => {
+  for (const k of keys) if (o?.[k] != null) return o[k];
+  return undefined;
+};
+
+const normStatus = (s) => {
+  const v = String(s ?? '').toLowerCase();
+  if (v === 'pending' || v === 'menunggu') return 'Menunggu';
+  if (v === 'approved' || v === 'disetujui') return 'Disetujui';
+  if (v === 'rejected' || v === 'ditolak') return 'Ditolak';
+  return s ?? '-';
+};
+
+const normJenis = (j) => {
+  const v = String(j ?? '').toLowerCase();
+  if (v === 'izin' || v === 'permission' || v === 'leave') return 'Izin';
+  if (v === 'sakit' || v === 'sick') return 'Sakit';
+  return j ?? '-';
+};
+
+const normalizeLeave = (l) => ({
+  id: pick(l, 'id', 'leave_request_id'),
+  nama: pick(l, 'nama', 'employee_name', 'name') ?? '-',
+  nip: pick(l, 'nip', 'employee_number', 'nik') ?? '-',
+  jenis: normJenis(pick(l, 'jenis', 'leave_type', 'type')),
+  tanggalMulai: pick(l, 'tanggalMulai', 'start_date', 'startDate') ?? '-',
+  tanggalSelesai: pick(l, 'tanggalSelesai', 'end_date', 'endDate') ?? '-',
+  tanggalPengajuan: pick(l, 'tanggalPengajuan', 'request_date', 'created_at') ?? '-',
+  alasan: pick(l, 'alasan', 'reason', 'description') ?? '-',
+  status: normStatus(pick(l, 'status', 'approval_status')),
+  catatanAdmin: pick(l, 'catatanAdmin', 'admin_note', 'note') ?? '',
+  lampiran: pick(l, 'lampiran', 'attachment_url', 'attachment') ?? null,
+  _raw: l,
+});
+
+const normalizeList = (data) => {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.items)) return data.items;
+  if (Array.isArray(data?.data)) return data.data;
+  return [];
+};
 
 export default function KotakMasuk() {
-  const [pengajuan, setPengajuan] = useState(initialPengajuan);
+  const [pengajuan, setPengajuan] = useState([]);
   const [tab, setTab] = useState('Menunggu');
   const [detail, setDetail] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [catatan, setCatatan] = useState('');
   const [toast, setToast] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [processing, setProcessing] = useState(false);
+
+  const showToast = (msg, type = 'success') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 2800);
+  };
+
+  const fetchList = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await leaveRequestService.list();
+      setPengajuan(normalizeList(data).map(normalizeLeave));
+    } catch (e) {
+      setError(e?.response?.data?.message || e?.message || 'Gagal memuat pengajuan.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchList(); }, []);
 
   const list = useMemo(
     () => tab === 'Menunggu' ? pengajuan.filter((p) => p.status === 'Menunggu') : pengajuan,
@@ -30,18 +97,50 @@ export default function KotakMasuk() {
     setConfirm({ type, data: detail });
   };
 
-  const konfirmasi = () => {
+  const konfirmasi = async () => {
     if (!confirm) return;
-    const newStatus = confirm.type === 'approve' ? 'Disetujui' : 'Ditolak';
-    setPengajuan((prev) =>
-      prev.map((p) => p.id === confirm.data.id ? { ...p, status: newStatus, catatanAdmin: catatan } : p)
-    );
-    setToast(`Pengajuan ${confirm.data.nama} ${newStatus.toLowerCase()}.`);
-    setConfirm(null);
-    setDetail(null);
-    setCatatan('');
-    setTimeout(() => setToast(null), 2500);
+    setProcessing(true);
+    try {
+      const payload = { admin_note: catatan };
+      if (confirm.type === 'approve') {
+        await leaveRequestService.approve(confirm.data.id, payload);
+      } else {
+        await leaveRequestService.reject(confirm.data.id, payload);
+      }
+      const newStatus = confirm.type === 'approve' ? 'Disetujui' : 'Ditolak';
+      showToast(`Pengajuan ${confirm.data.nama} berhasil ${newStatus.toLowerCase()}.`);
+      setConfirm(null);
+      setDetail(null);
+      setCatatan('');
+      await fetchList(); // refresh dari server
+    } catch (e) {
+      showToast(e?.response?.data?.message || 'Gagal memproses pengajuan.', 'error');
+    } finally {
+      setProcessing(false);
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <div className="w-8 h-8 border-4 border-navy-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 bg-red-50 border border-red-200 rounded-2xl text-center">
+        <p className="text-red-700 font-medium">{error}</p>
+        <button
+          onClick={fetchList}
+          className="mt-3 px-4 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700"
+        >
+          Coba Lagi
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -69,12 +168,16 @@ export default function KotakMasuk() {
       </div>
 
       {toast && (
-        <div className="p-3 rounded-xl bg-green-50 border border-green-200 text-sm text-green-700 flex items-center gap-2">
-          <CheckCircle2 size={18} /> {toast}
+        <div className={`p-3 rounded-xl border text-sm flex items-center gap-2 ${
+          toast.type === 'success'
+            ? 'bg-green-50 border-green-200 text-green-700'
+            : 'bg-red-50 border-red-200 text-red-700'
+        }`}>
+          {toast.type === 'success' ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
+          {toast.msg}
         </div>
       )}
 
-      {/* 2 kolom: list kiri, detail kanan */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {/* List */}
         <Card className="lg:col-span-2 !p-0 overflow-hidden">
@@ -138,29 +241,25 @@ export default function KotakMasuk() {
                 <p className="text-sm text-gray-800 bg-gray-50 p-3 rounded-xl">{detail.alasan}</p>
               </div>
 
-              {/* ============ LAMPIRAN + TOMBOL DOWNLOAD ============ */}
+              {/* Lampiran */}
               <div>
                 <p className="text-xs text-gray-400 mb-1">Lampiran</p>
-                {detail.lampiran ? ( // ⚠️ SESUAIKAN nama field jika beda
+                {detail.lampiran ? (
                   <div className="flex items-center gap-2 p-3 rounded-xl border border-gray-200 bg-white">
                     <FileText size={18} className="text-navy-500 shrink-0" />
                     <span className="text-sm text-gray-700 flex-1 truncate" title={detail.lampiran}>
                       {String(detail.lampiran).split('/').pop()}
                     </span>
                     <DownloadButton
-                      lampiran={detail.lampiran} // ⚠️ SESUAIKAN nama field jika beda
+                      lampiran={detail.lampiran}
                       label="Unduh"
-                      onError={(msg) => {
-                        setToast(msg);
-                        setTimeout(() => setToast(null), 3000);
-                      }}
+                      onError={(msg) => showToast(msg, 'error')}
                     />
                   </div>
                 ) : (
                   <p className="text-sm text-gray-500">Tidak ada lampiran.</p>
                 )}
               </div>
-              {/* ================================================== */}
 
               {detail.status === 'Menunggu' ? (
                 <>
@@ -175,10 +274,10 @@ export default function KotakMasuk() {
                     />
                   </div>
                   <div className="flex gap-2">
-                    <Button variant="danger" onClick={() => proses('reject')}>
+                    <Button variant="danger" onClick={() => proses('reject')} loading={processing && confirm?.type === 'reject'}>
                       <XCircle size={16} /> Tolak
                     </Button>
-                    <Button variant="success" onClick={() => proses('approve')}>
+                    <Button variant="success" onClick={() => proses('approve')} loading={processing && confirm?.type === 'approve'}>
                       <CheckCircle2 size={16} /> Setujui
                     </Button>
                   </div>
