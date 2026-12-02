@@ -10,6 +10,7 @@ import KotakMasuk from './pages/KotakMasuk';
 import ManajemenJadwal from './pages/ManajemenJadwal';
 import PengaturanGeofence from './pages/PengaturanGeofence';
 import TambahGuru from './pages/TambahGuru';
+import EditGuru from './pages/EditGuru';
 import DataPeriode from './pages/DataPeriode';
 import ProfilAdmin from './pages/ProfilAdmin'; // ← GANTI dari GantiPassword
 
@@ -43,6 +44,7 @@ export default function App() {
         <Route path="/jadwal"              element={<ManajemenJadwal />} />
         <Route path="/pengaturan-geofence" element={<PengaturanGeofence />} />
         <Route path="/tambah-guru"         element={<TambahGuru />} />
+        <Route path="/edit-guru/:id"       element={<EditGuru />} />
         <Route path="/periode"             element={<DataPeriode />} />
         <Route path="/profil"              element={<ProfilAdmin />} />  {/* ← GANTI */}
       </Route>

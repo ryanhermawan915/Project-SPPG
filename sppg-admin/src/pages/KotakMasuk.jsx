@@ -8,6 +8,8 @@ import Modal from '../components/Modal';
 import DownloadButton from '../components/ui/DownloadButton';
 import leaveRequestService from '../services/leaveRequestService';
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
+
 /* ---------- Normalizer: dukung field Indonesia & English ---------- */
 const pick = (o, ...keys) => {
   for (const k of keys) if (o?.[k] != null) return o[k];
@@ -31,16 +33,19 @@ const normJenis = (j) => {
 
 const normalizeLeave = (l) => ({
   id: pick(l, 'id', 'leave_request_id'),
-  nama: pick(l, 'nama', 'employee_name', 'name') ?? '-',
-  nip: pick(l, 'nip', 'employee_number', 'nik') ?? '-',
-  jenis: normJenis(pick(l, 'jenis', 'leave_type', 'type')),
+  nama: l?.employee?.name ?? pick(l, 'nama', 'employee_name', 'name') ?? '-',
+  nip: l?.employee?.nip ?? pick(l, 'nip', 'employee_number', 'nik') ?? '-',
+  jenis: normJenis(pick(l, 'jenis', 'request_type', 'leave_type', 'type')),
   tanggalMulai: pick(l, 'tanggalMulai', 'start_date', 'startDate') ?? '-',
   tanggalSelesai: pick(l, 'tanggalSelesai', 'end_date', 'endDate') ?? '-',
   tanggalPengajuan: pick(l, 'tanggalPengajuan', 'request_date', 'created_at') ?? '-',
   alasan: pick(l, 'alasan', 'reason', 'description') ?? '-',
   status: normStatus(pick(l, 'status', 'approval_status')),
-  catatanAdmin: pick(l, 'catatanAdmin', 'admin_note', 'note') ?? '',
-  lampiran: pick(l, 'lampiran', 'attachment_url', 'attachment') ?? null,
+  catatanAdmin: pick(l, 'catatanAdmin', 'review_notes', 'admin_note', 'note') ?? '',
+  // Lampiran privat: diunduh lewat endpoint API (butuh token), bukan folder storage publik
+  lampiran: l?.has_attachment
+    ? `${API_BASE}/admin/leave-requests/${l.id}/attachment`
+    : pick(l, 'lampiran', 'attachment_url', 'attachment') ?? null,
   _raw: l,
 });
 
@@ -99,9 +104,15 @@ export default function KotakMasuk() {
 
   const konfirmasi = async () => {
     if (!confirm) return;
+    // Backend mewajibkan catatan saat menolak pengajuan
+    if (confirm.type === 'reject' && !catatan.trim()) {
+      showToast('Catatan wajib diisi saat menolak pengajuan.', 'error');
+      setConfirm(null);
+      return;
+    }
     setProcessing(true);
     try {
-      const payload = { admin_note: catatan };
+      const payload = { review_notes: catatan.trim() || null };
       if (confirm.type === 'approve') {
         await leaveRequestService.approve(confirm.data.id, payload);
       } else {

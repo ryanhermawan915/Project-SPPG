@@ -7,48 +7,29 @@ import {
 } from 'lucide-react';
 import Card from '../components/Card';
 import Badge from '../components/Badge';
+import api from '../services/api';
 import dashboardService from '../services/dashboardService';
 
-const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-
-/* ---------- Normalizer: dukung field Indonesia & English ---------- */
-const pick = (obj, ...keys) => {
-  for (const k of keys) if (obj?.[k] != null) return obj[k];
-  return undefined;
+// Pengajuan izin dari API: { id, employee: { name }, request_type, start_date, ... }
+const normLeave = (l) => {
+  const jenis = String(l?.request_type ?? '').toLowerCase();
+  return {
+    id: l?.id,
+    nama: l?.employee?.name ?? '-',
+    jenis: jenis === 'sick' || jenis === 'sakit' ? 'Sakit' : 'Izin',
+    tanggal: l?.start_date ?? '',
+  };
 };
-
-const normEmployee = (e) => ({
-  id: pick(e, 'id', 'employee_id'),
-  nama: pick(e, 'nama', 'name', 'full_name') ?? '-',
-  nip: pick(e, 'nip', 'employee_number', 'nik') ?? '-',
-  jabatan: pick(e, 'jabatan', 'position', 'role_name') ?? '-',
-  status: (pick(e, 'status', 'account_status') ?? '').toLowerCase(),
-  is_active: e?.is_active,
-});
-
-const normAttendance = (a) => ({
-  id: pick(a, 'id'),
-  tanggal: pick(a, 'tanggal', 'date', 'attendance_date') ?? '',
-  status: pick(a, 'status', 'attendance_status') ?? '',
-});
-
-const normLeave = (l) => ({
-  id: pick(l, 'id'),
-  status: pick(l, 'status', 'approval_status') ?? '',
-});
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const today = new Date();
-  const tanggalTeks = `${HARI[today.getDay()]}, ${today.getDate()} ${BULAN[today.getMonth()]} ${today.getFullYear()}`;
-  const hariIni = today.toISOString().slice(0, 10); // YYYY-MM-DD dinamis
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [employees, setEmployees] = useState([]);
-  const [attendance, setAttendance] = useState([]);
-  const [leaveRequests, setLeaveRequests] = useState([]);
+  const [summary, setSummary] = useState(null);        // data dari /admin/dashboard
+  const [totalPegawai, setTotalPegawai] = useState(0); // dari pagination /admin/employees
+  const [pendingLeaves, setPendingLeaves] = useState([]);
+  const [pendingTotal, setPendingTotal] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,29 +38,29 @@ export default function Dashboard() {
       setLoading(true);
       setError(null);
       try {
-        // Coba endpoint dashboard dulu
-        const data = await dashboardService.get();
-        if (data && (data.employees || data.total_employees != null)) {
-          if (!cancelled) {
-            setEmployees(normalizeList(data.employees).map(normEmployee));
-            setAttendance(normalizeList(data.attendance).map(normAttendance));
-            setLeaveRequests(normalizeList(data.leave_requests).map(normLeave));
-          }
-          return;
+        const [dashRes, empRes, leaveRes] = await Promise.allSettled([
+          dashboardService.get(),
+          api.get('/admin/employees'),
+          api.get('/admin/leave-requests', { params: { status: 'pending' } }),
+        ]);
+
+        // Ringkasan dashboard wajib berhasil; dua lainnya opsional
+        if (dashRes.status !== 'fulfilled') throw dashRes.reason;
+        if (cancelled) return;
+
+        setSummary(dashRes.value);
+
+        if (empRes.status === 'fulfilled') {
+          setTotalPegawai(empRes.value.data?.pagination?.total ?? 0);
         }
-        throw new Error('fallback'); // bentuk response tidak dikenali → fallback
-      } catch {
-        // Fallback: agregasi 3 endpoint
-        try {
-          const { employees: e, attendance: a, leaveRequests: l } =
-            await dashboardService.aggregate();
-          if (!cancelled) {
-            setEmployees(e.map(normEmployee));
-            setAttendance(a.map(normAttendance));
-            setLeaveRequests(l.map(normLeave));
-          }
-        } catch (err) {
-          if (!cancelled) setError(err?.message || 'Gagal memuat dashboard.');
+        if (leaveRes.status === 'fulfilled') {
+          const paged = leaveRes.value.data?.data; // paginator Laravel
+          setPendingLeaves(normalizeList(paged).map(normLeave));
+          setPendingTotal(paged?.total ?? 0);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err?.response?.data?.message || err?.message || 'Gagal memuat dashboard.');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -89,43 +70,22 @@ export default function Dashboard() {
     return () => { cancelled = true; };
   }, []);
 
-  // ================== STATISTIK ==================
-  const stats = useMemo(() => {
-    const totalPegawai = employees.length;
-    const akunAktif = employees.filter((g) =>
-      g.is_active === true || g.status === 'aktif' || g.status === 'active'
-    ).length;
-    const pendingApproval = employees.filter((g) =>
-      g.status === 'pending'
-    ).length;
-    const pengajuanMenunggu = leaveRequests.filter((p) =>
-      (p.status ?? '').toLowerCase() === 'menunggu' ||
-      (p.status ?? '').toLowerCase() === 'pending'
-    ).length;
-
-    const presensiHariIni = attendance.filter((p) => p.tanggal === hariIni);
-    const count = (s) =>
-      presensiHariIni.filter((p) => (p.status ?? '').toLowerCase() === s.toLowerCase()).length;
-
+  // ================== PRESENSI HARI INI ==================
+  const presensi = useMemo(() => {
+    const a = summary?.attendance ?? {};
+    const hadir = a.present ?? 0;
+    const terlambat = a.late ?? 0;
+    const izin = a.permission ?? 0;
+    const sakit = a.sick ?? 0;
+    const alpha = a.absent ?? 0;
     return {
-      totalPegawai,
-      akunAktif,
-      pendingApproval,
-      pengajuanMenunggu,
-      presensiHariIni: {
-        hadir: count('Hadir') + count('present'),
-        terlambat: count('Terlambat') + count('late'),
-        izin: count('Izin') + count('permission'),
-        sakit: count('Sakit') + count('sick'),
-        alpha: count('Alpha') + count('absent'),
-        total: presensiHariIni.length,
-      },
+      hadir, terlambat, izin, sakit, alpha,
+      total: hadir + terlambat + izin + sakit + alpha,
     };
-  }, [employees, attendance, leaveRequests, hariIni]);
+  }, [summary]);
 
-  // ================== CHART DATA ==================
   const chart = useMemo(() => {
-    const { hadir, terlambat, izin, sakit, alpha, total } = stats.presensiHariIni;
+    const { hadir, terlambat, izin, sakit, alpha, total } = presensi;
     const pct = (n) => (total === 0 ? 0 : Math.round((n / total) * 100));
     return [
       { label: 'Hadir',     value: hadir,     pct: pct(hadir),     color: 'bg-success',  ring: 'stroke-success' },
@@ -134,11 +94,17 @@ export default function Dashboard() {
       { label: 'Sakit',     value: sakit,     pct: pct(sakit),     color: 'bg-info',     ring: 'stroke-info' },
       { label: 'Alpha',     value: alpha,     pct: pct(alpha),     color: 'bg-danger',   ring: 'stroke-danger' },
     ];
-  }, [stats]);
+  }, [presensi]);
 
-  const kehadiranRate = stats.presensiHariIni.total
-    ? Math.round((stats.presensiHariIni.hadir / stats.presensiHariIni.total) * 100)
-    : 0;
+  const apiRate = summary?.attendance?.attendance_percentage;
+  const kehadiranRate =
+    apiRate != null
+      ? Math.round(Number(apiRate))
+      : presensi.total
+        ? Math.round((presensi.hadir / presensi.total) * 100)
+        : 0;
+
+  const bukanHariKerja = summary?.attendance?.is_working_day === false;
 
   /* ---------- Loading / Error ---------- */
   if (loading) {
@@ -166,19 +132,22 @@ export default function Dashboard() {
     <div className="space-y-6">
       {/* ================= 4 STAT CARD ================= */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-        <StatCard icon={<Users size={20} />} label="Total Pegawai" value={stats.totalPegawai} tone="navy" hint="Guru & karyawan terdaftar" />
-        <StatCard icon={<UserCheck size={20} />} label="Akun Aktif" value={stats.akunAktif} tone="success" hint="Dapat login ke aplikasi" onClick={() => navigate('/data-guru?status=aktif')} />
-        <StatCard icon={<Clock size={20} />} label="Pending Approval" value={stats.pendingApproval} tone="warning" hint="Menunggu verifikasi" onClick={() => navigate('/data-guru?status=pending')} />
-        <StatCard icon={<Mail size={20} />} label="Pengajuan Izin" value={stats.pengajuanMenunggu} tone="info" hint="Perlu diproses admin" onClick={() => navigate('/kotak-masuk')} />
+        <StatCard icon={<Users size={20} />} label="Total Pegawai" value={totalPegawai} tone="navy" hint="Guru & karyawan terdaftar" onClick={() => navigate('/data-guru')} />
+        <StatCard icon={<UserCheck size={20} />} label="Akun Aktif" value={summary?.employees?.total_active ?? 0} tone="success" hint="Dapat login ke aplikasi" onClick={() => navigate('/data-guru?status=aktif')} />
+        <StatCard icon={<Clock size={20} />} label="Belum Presensi" value={summary?.attendance?.not_recorded ?? 0} tone="warning" hint="Belum tercatat hari ini" onClick={() => navigate('/verifikasi')} />
+        <StatCard icon={<Mail size={20} />} label="Pengajuan Izin" value={pendingTotal} tone="info" hint="Perlu diproses admin" onClick={() => navigate('/kotak-masuk')} />
       </div>
 
-      {/* ================= 2 KOLOM: CHART + PENDING ================= */}
+      {/* ================= 2 KOLOM: CHART + PENGAJUAN ================= */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2">
           <div className="flex items-center justify-between mb-5">
             <div>
               <h3 className="font-bold text-gray-900 text-lg">Rekap Presensi Hari Ini</h3>
-              <p className="text-xs text-gray-500">Total {stats.presensiHariIni.total} catatan</p>
+              <p className="text-xs text-gray-500">
+                Total {presensi.total} catatan
+                {bukanHariKerja ? ' · Hari ini bukan hari kerja' : ''}
+              </p>
             </div>
             <div className="flex items-center gap-2 text-xs text-gray-500">
               <TrendingUp size={16} className="text-navy-500" />
@@ -186,7 +155,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {stats.presensiHariIni.total === 0 ? (
+          {presensi.total === 0 ? (
             <EmptyChart />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -214,7 +183,7 @@ export default function Dashboard() {
             </div>
           )}
 
-          {stats.presensiHariIni.total > 0 && (
+          {presensi.total > 0 && (
             <div className="mt-6 pt-4 border-t border-gray-100 space-y-2">
               {chart.map((c) => (
                 <div key={c.label}>
@@ -234,39 +203,39 @@ export default function Dashboard() {
         <Card className="flex flex-col">
           <div className="flex justify-between items-center mb-4">
             <div>
-              <h3 className="font-bold text-gray-900">Menunggu Persetujuan</h3>
-              <p className="text-xs text-gray-500">{stats.pendingApproval} pendaftar baru</p>
+              <h3 className="font-bold text-gray-900">Pengajuan Izin Terbaru</h3>
+              <p className="text-xs text-gray-500">{pendingTotal} menunggu diproses</p>
             </div>
-            <button onClick={() => navigate('/data-guru')} className="text-xs text-navy-500 font-semibold flex items-center gap-1 hover:underline">
+            <button onClick={() => navigate('/kotak-masuk')} className="text-xs text-navy-500 font-semibold flex items-center gap-1 hover:underline">
               Lihat <ArrowRight size={12} />
             </button>
           </div>
 
-          {employees.filter((g) => g.status === 'pending').length === 0 ? (
+          {pendingLeaves.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center py-8 text-center">
               <Activity size={32} className="text-gray-300 mb-2" />
-              <p className="text-sm text-gray-500">Tidak ada pendaftaran baru.</p>
-              <p className="text-xs text-gray-400 mt-1">Pendaftaran baru akan muncul di sini.</p>
+              <p className="text-sm text-gray-500">Tidak ada pengajuan baru.</p>
+              <p className="text-xs text-gray-400 mt-1">Pengajuan izin dan sakit akan muncul di sini.</p>
             </div>
           ) : (
             <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
-              {employees.filter((g) => g.status === 'pending').map((g) => (
+              {pendingLeaves.slice(0, 5).map((p) => (
                 <button
-                  key={g.id}
-                  onClick={() => navigate('/data-guru')}
+                  key={p.id}
+                  onClick={() => navigate('/kotak-masuk')}
                   className="w-full text-left p-3 rounded-xl border border-gray-100 hover:border-navy-200 hover:bg-navy-50/40 transition"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <div className="w-9 h-9 rounded-full bg-navy-100 text-navy-700 flex items-center justify-center font-bold text-xs shrink-0">
-                        {g.nama?.[0]?.toUpperCase() ?? '?'}
+                        {p.nama?.[0]?.toUpperCase() ?? '?'}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-gray-800 truncate">{g.nama}</p>
-                        <p className="text-xs text-gray-500 truncate">{g.jabatan} · {g.nip}</p>
+                        <p className="text-sm font-semibold text-gray-800 truncate">{p.nama}</p>
+                        <p className="text-xs text-gray-500 truncate">{p.jenis} · {p.tanggal}</p>
                       </div>
                     </div>
-                    <Badge status={g.status} />
+                    <Badge status="Menunggu" />
                   </div>
                 </button>
               ))}

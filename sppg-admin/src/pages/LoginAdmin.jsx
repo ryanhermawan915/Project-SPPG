@@ -11,7 +11,7 @@ export default function LoginAdmin() {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
-  const { login } = useAuth();
+  const { login, logout } = useAuth();
   const navigate = useNavigate();
 
   const validate = () => {
@@ -28,14 +28,33 @@ export default function LoginAdmin() {
     ev.preventDefault();
     if (!validate()) return;
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 800));
-    if (email === 'admin@sekolah.sch.id' && password === 'admin123') {
-      login({ name: 'Admin Sekolah', role: 'admin', email });
+    try {
+      // Memanggil POST /auth/login ke API Laravel, lalu menyimpan token
+      const userData = await login(email.trim(), password);
+
+      // Halaman ini khusus admin
+      if (userData?.role !== 'admin') {
+        await logout();
+        setErrors({ form: 'Akun ini bukan administrator.' });
+        return;
+      }
+
       navigate('/dashboard', { replace: true });
-    } else {
-      setErrors({ form: 'Email atau password salah. Silakan coba lagi.' });
+    } catch (err) {
+      if (!err.response) {
+        setErrors({
+          form: 'Tidak bisa terhubung ke server. Pastikan API Laravel menyala.',
+        });
+      } else {
+        setErrors({
+          form:
+            err.response.data?.message ||
+            'Email atau password salah. Silakan coba lagi.',
+        });
+      }
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
@@ -97,7 +116,7 @@ export default function LoginAdmin() {
             <Input
               label="Email"
               type="email"
-              placeholder="admin@sekolah.sch.id"
+              placeholder="admin@sppg.local"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
@@ -121,17 +140,6 @@ export default function LoginAdmin() {
               Masuk
             </Button>
           </form>
-
-          {/* Kotak kredensial demo */}
-          <div className="mt-6 p-3 rounded-xl bg-blue-50 border border-blue-100 text-xs text-slate-700">
-            <p className="font-semibold text-blue-700 mb-1">Kredensial demo</p>
-            <p>
-              Email: <code className="font-mono text-slate-900">admin@sekolah.sch.id</code>
-            </p>
-            <p>
-              Password: <code className="font-mono text-slate-900">admin123</code>
-            </p>
-          </div>
 
           <p className="mt-4 text-center text-[11px] text-slate-400">
             Tidak ada registrasi. Hubungi administrator sekolah jika akun belum tersedia.
