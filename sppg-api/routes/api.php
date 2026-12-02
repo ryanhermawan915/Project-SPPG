@@ -16,13 +16,6 @@ use App\Http\Controllers\Api\V1\Admin\LeaveRequestController as AdminLeaveReques
 use App\Http\Controllers\Api\V1\Admin\AttendanceController as AdminAttendanceController;
 use App\Http\Controllers\Api\V1\Admin\DashboardController as AdminDashboardController;
 
-
-// Endpoint user
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware(['auth:sanctum', 'password.changed']);
-
-
 // AUTHENTICATION
 Route::prefix('v1/auth')->group(function () {
     // Route::post('/register', [AuthController::class, 'register']);

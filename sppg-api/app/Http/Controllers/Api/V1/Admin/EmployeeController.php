@@ -3,19 +3,19 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\FaceProfile;
-use App\Models\FaceProfileImage;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Log;
 
 class EmployeeController extends Controller
 {
+    /**
+     * Membuat akun pegawai baru.
+     */
     public function store(Request $request): JsonResponse
     {
         if ($request->user()->role !== 'admin') {
@@ -24,7 +24,12 @@ class EmployeeController extends Controller
             ], 403);
         }
 
-        // Validasi data karyawan
+        // Normalisasi email sebelum validasi.
+        $request->merge([
+            'email' => strtolower(trim($request->input('email', ''))),
+        ]);
+
+        // Validasi data karyawan.
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email',
@@ -34,10 +39,10 @@ class EmployeeController extends Controller
             'address' => 'nullable|string',
         ]);
 
-        // Buat password sementara secara acak
+        // Buat password sementara secara acak.
         $temporaryPassword = Str::random(12);
 
-        // Simpan akun dan profil karyawan dalam satu transaksi
+        // Simpan akun dan profil karyawan dalam satu transaksi.
         $employee = DB::transaction(function () use ($validated, $temporaryPassword) {
             $user = User::create([
                 'name' => $validated['name'],
@@ -72,6 +77,9 @@ class EmployeeController extends Controller
         ], 201);
     }
 
+    /**
+     * Menampilkan daftar seluruh pegawai.
+     */
     public function index(Request $request): JsonResponse
     {
         // Pastikan hanya admin yang dapat mengakses endpoint ini.
@@ -115,7 +123,9 @@ class EmployeeController extends Controller
         ]);
     }
 
-    
+    /**
+     * Menampilkan detail seorang pegawai.
+     */
     public function show(Request $request, int $userId): JsonResponse
     {
         // Hanya admin yang boleh mengakses detail pegawai.
@@ -152,11 +162,7 @@ class EmployeeController extends Controller
                 'employee_number' => $profile?->employee_number,
                 'position' => $profile?->position,
                 'phone' => $profile?->phone,
-                'address' => $profile?->address
-                    ?->copy()
-                    ->timezone(config('app.timezone'))
-                    ->toIso8601String(),
-
+                'address' => $profile?->address,
                 'created_at' => $employee->created_at
                     ?->copy()
                     ->timezone(config('app.timezone'))
@@ -186,7 +192,9 @@ class EmployeeController extends Controller
         ]);
     }
 
-    
+    /**
+     * Memperbarui data pegawai.
+     */
     public function update(Request $request, int $userId): JsonResponse
     {
         if ($request->user()->role !== 'admin') {
@@ -203,6 +211,13 @@ class EmployeeController extends Controller
             return response()->json([
                 'message' => 'Data pegawai tidak ditemukan.',
             ], 404);
+        }
+
+        // Normalisasi email sebelum validasi jika email dikirim.
+        if ($request->has('email')) {
+            $request->merge([
+                'email' => strtolower(trim($request->input('email'))),
+            ]);
         }
 
         $validated = $request->validate([
@@ -225,22 +240,18 @@ class EmployeeController extends Controller
                     'employee_number'
                 )->ignore($employee->employeeProfile?->id),
             ],
-
             'position' => 'sometimes|nullable|string|max:100',
             'phone' => 'sometimes|nullable|string|max:30',
             'address' => 'sometimes|nullable|string|max:1000',
         ]);
 
-        \Illuminate\Support\Facades\DB::transaction(function () use (
-            $employee,
-            $validated
-        ) {
+        DB::transaction(function () use ($employee, $validated) {
             if (array_key_exists('name', $validated)) {
                 $employee->name = $validated['name'];
             }
 
             if (array_key_exists('email', $validated)) {
-                $employee->email = strtolower($validated['email']);
+                $employee->email = $validated['email'];
             }
 
             $employee->save();
@@ -279,6 +290,9 @@ class EmployeeController extends Controller
         ]);
     }
 
+    /**
+     * Mengunggah foto referensi wajah pegawai.
+     */
     public function uploadFaceImages(Request $request, int $userId): JsonResponse
     {
         // Pastikan hanya admin yang dapat mengunggah foto.
@@ -322,7 +336,6 @@ class EmployeeController extends Controller
                 );
 
                 foreach ($request->file('images') as $index => $image) {
-
                     // Simpan foto di private storage.
                     $path = $image->store(
                         "face-profiles/{$employee->id}",
@@ -345,7 +358,6 @@ class EmployeeController extends Controller
                 }
             });
         } catch (\Throwable $exception) {
-
             // Hapus file jika proses database gagal.
             foreach ($storedPaths as $path) {
                 Storage::disk('private')->delete($path);
@@ -376,6 +388,9 @@ class EmployeeController extends Controller
         ], 201);
     }
 
+    /**
+     * Menampilkan file foto wajah pegawai.
+     */
     public function showFaceImage(
         Request $request,
         int $userId,
@@ -417,7 +432,7 @@ class EmployeeController extends Controller
                 'message' => 'File foto wajah tidak ditemukan.',
             ], 404);
         }
-       
+
         // Ambil tipe file gambar.
         $mimeType = $disk->mimeType($imagePath);
 
@@ -446,6 +461,9 @@ class EmployeeController extends Controller
         );
     }
 
+    /**
+     * Menghapus foto wajah pegawai.
+     */
     public function deleteFaceImage(
         Request $request,
         int $userId,
@@ -490,15 +508,18 @@ class EmployeeController extends Controller
 
             $totalImages = $faceProfile->images()->count();
 
-            // Nonaktifkan dan reset profil jika tidak ada foto tersisa.
-            if ($totalImages === 0) {
-                $faceProfile->update([
-                    'is_active' => false,
-                    'reference_path' => null,
-                    'model_version' => null,
-                    'registered_at' => null,
-                ]);
-            }
+            // Reset status registrasi karena kumpulan foto referensi berubah.
+            $faceProfile->update([
+                'is_active' => false,
+                'reference_path' => null,
+                'model_version' => null,
+                'registered_at' => null,
+            ]);
+
+            return [
+                'total_images' => $totalImages,
+                'is_active' => false,
+            ];
 
             return [
                 'total_images' => $totalImages,
@@ -534,6 +555,9 @@ class EmployeeController extends Controller
         ]);
     }
 
+    /**
+     * Menonaktifkan akun pegawai.
+     */
     public function deactivate(Request $request, int $userId): JsonResponse
     {
         if ($request->user()->role !== 'admin') {
@@ -573,6 +597,9 @@ class EmployeeController extends Controller
         ]);
     }
 
+    /**
+     * Mengaktifkan kembali akun pegawai.
+     */
     public function activate(Request $request, int $userId): JsonResponse
     {
         if ($request->user()->role !== 'admin') {
@@ -608,6 +635,4 @@ class EmployeeController extends Controller
             ],
         ]);
     }
-
-
 }

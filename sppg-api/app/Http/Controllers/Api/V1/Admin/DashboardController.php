@@ -67,23 +67,18 @@ class DashboardController extends Controller
             ->where('status', 'absent')
             ->count();
 
-        // 7. Hitung jumlah pegawai yang belum memiliki catatan presensi
-        // Periksa apakah hari ini merupakan hari kerja
+        // 7. Periksa apakah hari ini merupakan hari kerja.
         $hasWorkScheduleToday = WorkSchedule::where(
             'day_of_week',
             $today->dayOfWeek
         )
             ->where('is_active', true)
             ->exists();
-            
+
+        // Hitung pegawai yang sudah memiliki catatan presensi.
         $recordedCount = (clone $attendanceRecords)
-            ->whereIn('user_id', (clone $employees)->select('id'))
             ->distinct('user_id')
             ->count('user_id');
-
-        $notRecordedCount = $hasWorkScheduleToday
-            ? max(0, $totalEmployees - $recordedCount)
-            : 0;
 
         // 8. Hitung persentase kehadiran
         // Hitung jumlah pegawai yang wajib melakukan presensi hari ini

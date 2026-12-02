@@ -21,7 +21,9 @@ class AuthController extends Controller
             'device_name' => 'nullable|string|max:100',
         ]);
 
-        $user = User::where('email', $validated['email'])->first();
+        $email = strtolower(trim($validated['email']));
+
+        $user = User::where('email', $email)->first();
 
         if (! $user || ! Hash::check(
             $validated['password'],
