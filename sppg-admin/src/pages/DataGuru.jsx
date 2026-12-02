@@ -11,9 +11,23 @@ import { useEffect } from 'react';
 
 export default function DataGuru() {
   const [guru, setGuru] = useState([]);
+  // Ubah bentuk data API (name, employee_number, position, account_status)
+  // menjadi bentuk yang dipakai tabel ini (nama, nip, jabatan, status).
+  const normalize = (e) => ({
+    id: e.id,
+    nama: e.name ?? '',
+    nip: e.employee_number ?? '-',
+    jabatan: e.position ?? '-',
+    email: e.email ?? '',
+    status: e.account_status === 'active' ? 'aktif' : 'nonaktif',
+  });
+
   useEffect(() => {
     employeeService.list()
-      .then((data) => setGuru(Array.isArray(data) ? data : data.items ?? []))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : data?.items ?? [];
+        setGuru(list.map(normalize));
+      })
       .catch(console.error);
   }, []);
   const navigate = useNavigate();   // ← BARU
@@ -37,7 +51,10 @@ export default function DataGuru() {
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return guru.filter((g) => {
-      const matchSearch = g.nama.toLowerCase().includes(q) || g.nip.includes(q) || g.email.toLowerCase().includes(q);
+      const matchSearch =
+        g.nama.toLowerCase().includes(q) ||
+        String(g.nip).toLowerCase().includes(q) ||
+        g.email.toLowerCase().includes(q);
       const matchFilter = filter === 'semua' || g.status === filter;
       return matchSearch && matchFilter;
     });
@@ -46,7 +63,7 @@ export default function DataGuru() {
   const askConfirm = (type, data) => setConfirm({ type, data });
   const closeConfirm = () => setConfirm(null);
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (!confirm) return;
     const { type, data } = confirm;
     if (type === 'approve') {
@@ -56,9 +73,18 @@ export default function DataGuru() {
       setGuru((prev) => prev.map((g) => g.id === data.id ? { ...g, status: 'nonaktif' } : g));
       setToast(`${data.nama} ditolak.`);
     } else if (type === 'toggle') {
-      const next = data.status === 'aktif' ? 'nonaktif' : 'aktif';
-      setGuru((prev) => prev.map((g) => g.id === data.id ? { ...g, status: next } : g));
-      setToast(`${data.nama} → ${next}.`);
+      try {
+        if (data.status === 'aktif') {
+          await employeeService.deactivate(data.id);
+        } else {
+          await employeeService.activate(data.id);
+        }
+        const next = data.status === 'aktif' ? 'nonaktif' : 'aktif';
+        setGuru((prev) => prev.map((g) => g.id === data.id ? { ...g, status: next } : g));
+        setToast(`${data.nama} → ${next}.`);
+      } catch (err) {
+        setToast(err.response?.data?.message || 'Gagal mengubah status akun.');
+      }
     }
     setConfirm(null);
     setTimeout(() => setToast(null), 2200);
@@ -130,7 +156,7 @@ export default function DataGuru() {
                     <td>
                       <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-full bg-navy-100 text-navy-700 flex items-center justify-center font-bold text-xs shrink-0">
-                          {g.nama[0]}
+                          {(g.nama || '?')[0]}
                         </div>
                         <span className="font-semibold text-gray-900">{g.nama}</span>
                       </div>
@@ -158,7 +184,10 @@ export default function DataGuru() {
                           </>
                         ) : (
                           <>
-                            <button className="h-8 px-3 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50 flex items-center gap-1">
+                            <button
+                              onClick={() => navigate(`/edit-guru/${g.id}`)}
+                              className="h-8 px-3 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50 flex items-center gap-1"
+                            >
                               <Pencil size={14} /> Edit
                             </button>
                             <button

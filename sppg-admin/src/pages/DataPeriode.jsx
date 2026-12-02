@@ -7,7 +7,8 @@ import academicPeriodService from '../services/academicPeriodService';
 
 const emptyForm = {
   id: null,
-  name: '',
+  academic_year: '',
+  semester: 'odd',
   start_date: '',
   end_date: '',
   is_active: true,
@@ -45,19 +46,21 @@ export default function DataPeriode() {
 
   const bukaEdit = (row) => setEditing({
     id: row.id,
-    name: row.name ?? '',
+    academic_year: row.academic_year ?? '',
+    semester: row.semester ?? 'odd',
     start_date: (row.start_date ?? '').slice(0, 10),
     end_date: (row.end_date ?? '').slice(0, 10),
     is_active: Boolean(row.is_active),
   });
 
   const simpan = async () => {
-    if (!editing.name.trim()) return alert('Nama periode wajib diisi.');
+    if (!/^\d{4}\/\d{4}$/.test(editing.academic_year.trim())) return alert('Tahun ajaran harus berformat 2026/2027.');
     if (!editing.start_date || !editing.end_date) return alert('Tanggal mulai & selesai wajib diisi.');
     if (editing.end_date <= editing.start_date) return alert('Tanggal selesai harus setelah tanggal mulai.');
 
     const payload = {
-      name: editing.name.trim(),
+      academic_year: editing.academic_year.trim(),
+      semester: editing.semester,
       start_date: editing.start_date,
       end_date: editing.end_date,
     };
@@ -74,7 +77,9 @@ export default function DataPeriode() {
       setEditing(null);
       await fetchList();
     } catch (e) {
-      const msg = e?.response?.data?.message || e.message || 'Gagal menyimpan.';
+      const apiErrors = e?.response?.data?.errors;
+      const firstError = apiErrors ? Object.values(apiErrors)[0]?.[0] : null;
+      const msg = firstError || e?.response?.data?.message || e.message || 'Gagal menyimpan.';
       showToast(msg, 'error');
     } finally {
       setSaving(false);
@@ -127,7 +132,8 @@ export default function DataPeriode() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-gray-500 border-b">
-                <th className="py-2 pr-3">Nama</th>
+                <th className="py-2 pr-3">Tahun Ajaran</th>
+                <th className="py-2 pr-3">Semester</th>
                 <th className="py-2 pr-3">Mulai</th>
                 <th className="py-2 pr-3">Selesai</th>
                 <th className="py-2 pr-3">Status</th>
@@ -137,7 +143,8 @@ export default function DataPeriode() {
             <tbody>
               {list.map((row) => (
                 <tr key={row.id} className="border-b last:border-0">
-                  <td className="py-2 pr-3 font-medium">{row.name}</td>
+                  <td className="py-2 pr-3 font-medium">{row.academic_year}</td>
+                  <td className="py-2 pr-3">{row.semester === 'odd' ? 'Ganjil' : row.semester === 'even' ? 'Genap' : row.semester}</td>
                   <td className="py-2 pr-3">{row.start_date}</td>
                   <td className="py-2 pr-3">{row.end_date}</td>
                   <td className="py-2 pr-3">
@@ -164,7 +171,7 @@ export default function DataPeriode() {
                 </tr>
               ))}
               {list.length === 0 && (
-                <tr><td colSpan={5} className="py-6 text-center text-gray-400">Belum ada periode.</td></tr>
+                <tr><td colSpan={6} className="py-6 text-center text-gray-400">Belum ada periode.</td></tr>
               )}
             </tbody>
           </table>
@@ -176,11 +183,22 @@ export default function DataPeriode() {
           <div className="bg-white rounded-2xl w-full max-w-lg p-6 space-y-4">
             <h3 className="text-lg font-bold">{editing.id ? 'Edit Periode' : 'Tambah Periode'}</h3>
             <Input
-              label="Nama Periode"
-              value={editing.name}
-              onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-              placeholder="cth. Ganjil 2025/2026"
+              label="Tahun Ajaran"
+              value={editing.academic_year}
+              onChange={(e) => setEditing({ ...editing, academic_year: e.target.value })}
+              placeholder="cth. 2026/2027"
             />
+            <div>
+              <label className="text-sm font-medium text-gray-700 mb-1 block">Semester</label>
+              <select
+                value={editing.semester}
+                onChange={(e) => setEditing({ ...editing, semester: e.target.value })}
+                className="w-full h-11 px-3 rounded-xl border border-gray-300 text-sm bg-white outline-none focus:border-navy-500"
+              >
+                <option value="odd">Ganjil</option>
+                <option value="even">Genap</option>
+              </select>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <Input
                 label="Tanggal Mulai" type="date"
