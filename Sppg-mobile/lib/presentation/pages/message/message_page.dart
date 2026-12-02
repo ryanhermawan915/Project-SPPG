@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../data/dummy/dummy_data.dart';
+import '../../../core/services/api_client.dart';
 import '../../../data/models/message_model.dart';
+import '../../../data/repositories/leave_repository.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/profile_header.dart'; // Tambahkan import ini
@@ -19,7 +20,30 @@ class _MessagePageState extends State<MessagePage> {
   MessageType _type = MessageType.izin;
   bool _isSubmitting = false;
 
-  final List<MessageModel> _messages = List.from(DummyData.messages);
+  List<MessageModel> _messages = [];
+  bool _isLoadingList = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMessages();
+  }
+
+  /// GET /leave-requests
+  Future<void> _loadMessages() async {
+    try {
+      final items = await LeaveRepository.list();
+      if (!mounted) return;
+      setState(() => _messages = items);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoadingList = false);
+    }
+  }
 
   Future<void> _submit() async {
     if (_subjekController.text.trim().isEmpty ||
@@ -34,30 +58,30 @@ class _MessagePageState extends State<MessagePage> {
     }
 
     setState(() => _isSubmitting = true);
-    await Future.delayed(const Duration(seconds: 1));
-
-    final newMsg = MessageModel(
-      id: 'msg-${DateTime.now().millisecondsSinceEpoch}',
-      nip: DummyData.currentUser.nip,
-      type: _type,
-      subjek: _subjekController.text.trim(),
-      keterangan: _keteranganController.text.trim(),
-      tanggalKirim: DateTime.now(),
-    );
-
-    if (mounted) {
-      setState(() {
-        _messages.insert(0, newMsg);
-        _isSubmitting = false;
-        _subjekController.clear();
-        _keteranganController.clear();
-      });
+    try {
+      // POST /leave-requests
+      await LeaveRepository.create(
+        type: _type,
+        subject: _subjekController.text.trim(),
+        description: _keteranganController.text.trim(),
+      );
+      if (!mounted) return;
+      _subjekController.clear();
+      _keteranganController.clear();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Pesan berhasil dikirim'),
           backgroundColor: AppColors.success,
         ),
       );
+      await _loadMessages(); // ambil ulang daftar dari server
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
@@ -191,6 +215,21 @@ class _MessagePageState extends State<MessagePage> {
                         ),
                   ),
                   const SizedBox(height: 12),
+                  if (_isLoadingList)
+                    const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_messages.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Center(
+                        child: Text(
+                          'Belum ada pesan terkirim',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                      ),
+                    ),
                   ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),

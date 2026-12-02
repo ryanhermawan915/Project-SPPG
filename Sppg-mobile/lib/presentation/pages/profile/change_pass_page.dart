@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/api_client.dart';
+import '../../../data/repositories/auth_repository.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 
@@ -59,10 +61,19 @@ class _ChangePassPageState extends State<ChangePassPage> {
 
     setState(() => _isLoading = true);
 
-    // TODO: ganti dengan panggilan API ganti password.
-    // Kirim password lama + password baru, lalu cek responsnya
-    // (misalnya password lama salah -> tampilkan pesan error dan return).
-    await Future.delayed(const Duration(seconds: 1));
+    try {
+      await AuthRepository.changePassword(
+        oldPassword: _oldPassController.text,
+        newPassword: _newPassController.text,
+        confirmPassword: _confirmPassController.text,
+      );
+    } on ApiException catch (e) {
+      // Contoh: password lama salah -> tampilkan pesan dari server
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showMessage(e.message);
+      return;
+    }
 
     if (!mounted) return;
     setState(() => _isLoading = false);

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../data/dummy/dummy_data.dart';
+import '../../../core/services/api_client.dart';
 import '../../../data/models/attendance_model.dart';
+import '../../../data/repositories/attendance_repository.dart';
 import '../../widgets/status_badge.dart';
 import '../../widgets/profile_header.dart'; // Tambahkan import ini
 
@@ -14,14 +15,32 @@ class HistoryPage extends StatefulWidget {
 
 class _HistoryPageState extends State<HistoryPage> {
   DateTime? _selectedDate;
+  List<AttendanceModel> _items = [];
+  bool _isLoading = true;
+  String? _error;
 
-  List<AttendanceModel> get _filtered {
-    if (_selectedDate == null) return DummyData.attendanceHistory;
-    return DummyData.attendanceHistory.where((a) {
-      return a.tanggal.year == _selectedDate!.year &&
-          a.tanggal.month == _selectedDate!.month &&
-          a.tanggal.day == _selectedDate!.day;
-    }).toList();
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  /// GET /attendance/history (dengan filter tanggal kalau dipilih)
+  Future<void> _load() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final items = await AttendanceRepository.history(date: _selectedDate);
+      if (!mounted) return;
+      setState(() => _items = items);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _pickDate() async {
@@ -33,6 +52,7 @@ class _HistoryPageState extends State<HistoryPage> {
     );
     if (picked != null) {
       setState(() => _selectedDate = picked);
+      _load();
     }
   }
 
@@ -98,7 +118,10 @@ class _HistoryPageState extends State<HistoryPage> {
                         const SizedBox(width: 8),
                         IconButton(
                           tooltip: 'Hapus filter',
-                          onPressed: () => setState(() => _selectedDate = null),
+                          onPressed: () {
+                            setState(() => _selectedDate = null);
+                            _load();
+                          },
                           icon: const Icon(Icons.close, color: AppColors.danger),
                           style: IconButton.styleFrom(
                             backgroundColor: AppColors.danger.withValues(alpha: 0.1),
@@ -111,22 +134,43 @@ class _HistoryPageState extends State<HistoryPage> {
 
                 // List riwayat
                 Expanded(
-                  child: _filtered.isEmpty
-                      ? Center(
-                          child: Text(
-                            'Tidak ada riwayat presensi',
-                            style: TextStyle(color: AppColors.textSecondary),
-                          ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          itemCount: _filtered.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
-                          itemBuilder: (context, i) {
-                            final item = _filtered[i];
-                            return _AttendanceCard(item: item);
-                          },
-                        ),
+                  child: _isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : _error != null
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(_error!, textAlign: TextAlign.center),
+                                  TextButton(
+                                    onPressed: _load,
+                                    child: const Text('Coba Lagi'),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : _items.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    'Tidak ada riwayat presensi',
+                                    style: TextStyle(
+                                        color: AppColors.textSecondary),
+                                  ),
+                                )
+                              : RefreshIndicator(
+                                  onRefresh: _load,
+                                  child: ListView.separated(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 0, 16, 16),
+                                    itemCount: _items.length,
+                                    separatorBuilder: (_, __) =>
+                                        const SizedBox(height: 10),
+                                    itemBuilder: (context, i) {
+                                      final item = _items[i];
+                                      return _AttendanceCard(item: item);
+                                    },
+                                  ),
+                                ),
                 ),
               ],
             ),

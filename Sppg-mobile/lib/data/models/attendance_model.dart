@@ -1,3 +1,5 @@
+import '../../core/utils/json_helper.dart';
+
 enum AttendanceStatus { hadir, terlambat, izin, sakit, alpha }
 
 extension AttendanceStatusExtension on AttendanceStatus {
@@ -54,5 +56,46 @@ class AttendanceModel {
     ];
     return '${tanggal.day.toString().padLeft(2, '0')} '
         '${bulan[tanggal.month - 1]} ${tanggal.year}';
+  }
+
+  /// Hasil GET /attendance/history, /attendance/today, check-in, check-out.
+  factory AttendanceModel.fromJson(Map<String, dynamic> json) {
+    final tanggal = parseDateTime(pick(json, ['date', 'tanggal'])) ??
+        parseDateTime(pick(json, ['check_in', 'check_in_at'])) ??
+        DateTime.now();
+    return AttendanceModel(
+      id: pickString(json, ['id']),
+      nip: pickString(json, ['nip']),
+      tanggal: tanggal,
+      jamMasuk: parseDateTime(
+        pick(json, ['check_in', 'check_in_at', 'jam_masuk']),
+        baseDate: tanggal,
+      ),
+      jamPulang: parseDateTime(
+        pick(json, ['check_out', 'check_out_at', 'jam_pulang']),
+        baseDate: tanggal,
+      ),
+      status: _statusFrom(pickString(json, ['status'])),
+    );
+  }
+
+  static AttendanceStatus _statusFrom(String raw) {
+    switch (raw.toLowerCase().trim()) {
+      case 'hadir':
+      case 'present':
+        return AttendanceStatus.hadir;
+      case 'terlambat':
+      case 'late':
+        return AttendanceStatus.terlambat;
+      case 'izin':
+      case 'permit':
+      case 'leave':
+        return AttendanceStatus.izin;
+      case 'sakit':
+      case 'sick':
+        return AttendanceStatus.sakit;
+      default:
+        return AttendanceStatus.alpha;
+    }
   }
 }
