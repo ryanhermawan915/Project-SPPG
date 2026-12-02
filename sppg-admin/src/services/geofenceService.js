@@ -1,27 +1,44 @@
-import axios from 'axios';
+// src/services/geofenceService.js
+// Memakai instance axios bersama (api.js) agar token ikut terkirim,
+// dan endpoint backend: GET/PUT /api/v1/admin/school-location
+import api from './api';
 
-// Base URL Laravel Anda. Sesuaikan jika beda (misal port atau prefix).
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
+const DEFAULT_LOCATION = {
+  name: 'Lokasi Sekolah',
+  latitude: -6.2,
+  longitude: 106.816666,
+  radius_meters: 100,
+  is_active: false,
+};
 
-// ⚠️ SESUAIKAN endpoint ini dengan routes/api.php Laravel Anda
-const ENDPOINT = `${API_BASE_URL}/geofence`;
-
-// Kalau pakai Sanctum, set withCredentials: true
-const axiosInstance = axios.create({
-  withCredentials: false, // ubah ke true jika pakai Laravel Sanctum cookie-based
-  headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-});
+// Ubah nama field backend (name, radius_meters) ke yang dipakai halaman (nama_lokasi, radius)
+const toPage = (d) => ({ ...d, nama_lokasi: d.name, radius: d.radius_meters });
 
 export const geofenceService = {
-  // Ambil data lokasi
+  // Ambil data lokasi. Kalau belum dikonfigurasi (404), pakai nilai awal.
   get: async () => {
-    const response = await axiosInstance.get(ENDPOINT);
-    return response.data;
+    try {
+      const res = await api.get('/admin/school-location');
+      return toPage(res.data?.data ?? res.data);
+    } catch (err) {
+      if (err.response?.status === 404) return toPage(DEFAULT_LOCATION);
+      throw err;
+    }
   },
 
-  // Simpan perubahan (koordinat, radius, status aktif)
+  // Simpan perubahan (koordinat dan radius). Backend membuat data baru jika belum ada.
   update: async (payload) => {
-    const response = await axiosInstance.put(ENDPOINT, payload);
-    return response.data;
+    const name =
+      payload.nama_lokasi ?? payload.name ?? (await geofenceService.get()).nama_lokasi;
+
+    const res = await api.put('/admin/school-location', {
+      name,
+      latitude: Number(payload.latitude),
+      longitude: Number(payload.longitude),
+      radius_meters: Math.round(Number(payload.radius)),
+    });
+    return res.data;
   },
 };
+
+export default geofenceService;
