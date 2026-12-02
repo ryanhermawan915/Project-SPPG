@@ -9,9 +9,9 @@ import VerifikasiPresensi from './pages/VerifikasiPresensi';
 import KotakMasuk from './pages/KotakMasuk';
 import ManajemenJadwal from './pages/ManajemenJadwal';
 import PengaturanGeofence from './pages/PengaturanGeofence';
-import TambahGuru from './pages/TambahGuru'; // ← BARU
+import TambahGuru from './pages/TambahGuru';
 import DataPeriode from './pages/DataPeriode';
-import GantiPassword from './pages/GantiPassword';
+import ProfilAdmin from './pages/ProfilAdmin'; // ← GANTI dari GantiPassword
 
 /**
  * ProtectedAdmin:
@@ -30,7 +30,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginAdmin />} />
 
-      {/* Semua halaman admin dibungkus AdminLayout (header + bottom nav) */}
+      {/* Semua halaman admin dibungkus AdminLayout (sidebar + topbar) */}
       <Route element={
         <ProtectedAdmin>
           <AdminLayout />
@@ -42,9 +42,9 @@ export default function App() {
         <Route path="/kotak-masuk"         element={<KotakMasuk />} />
         <Route path="/jadwal"              element={<ManajemenJadwal />} />
         <Route path="/pengaturan-geofence" element={<PengaturanGeofence />} />
-        <Route path="/tambah-guru"         element={<TambahGuru />} /> {/* ← BARU */}
+        <Route path="/tambah-guru"         element={<TambahGuru />} />
         <Route path="/periode"             element={<DataPeriode />} />
-        <Route path="/ganti-password"      element={<GantiPassword />} />
+        <Route path="/profil"              element={<ProfilAdmin />} />  {/* ← GANTI */}
       </Route>
 
       {/* Default redirect */}

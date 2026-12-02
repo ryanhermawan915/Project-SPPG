@@ -4,12 +4,12 @@ const routeTitles = {
   '/dashboard':           'Dashboard',
   '/data-guru':           'Data Guru & Karyawan',
   '/tambah-guru':         'Tambah Guru & Karyawan',
-  '/periode':             'Periode Akademik',           // BARU
+  '/periode':             'Periode Akademik',
   '/verifikasi':          'Verifikasi Presensi',
   '/kotak-masuk':         'Kotak Masuk',
   '/jadwal':              'Manajemen Jadwal',
-  '/pengaturan-geofence': 'Lokasi Presensi',            // BARU
-  '/ganti-password':      'Ganti Password',             // BARU
+  '/pengaturan-geofence': 'Lokasi Presensi',
+  '/profil':              'Profil Admin',        // ← GANTI dari '/ganti-password'
 };
 
 export default function Topbar() {

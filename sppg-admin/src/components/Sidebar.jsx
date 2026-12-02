@@ -1,7 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, ClipboardCheck, Mail, Calendar, MapPin,
-  LogOut, ShieldCheck, CalendarRange, KeyRound,
+  LogOut, ShieldCheck, CalendarRange, UserCircle,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -10,12 +10,12 @@ import Modal from './Modal';
 const menus = [
   { to: '/dashboard',           label: 'Dashboard',             icon: LayoutDashboard },
   { to: '/data-guru',           label: 'Data Guru & Karyawan',  icon: Users },
-  { to: '/periode',             label: 'Periode Akademik',      icon: CalendarRange },   // BARU
+  { to: '/periode',             label: 'Periode Akademik',      icon: CalendarRange },
   { to: '/verifikasi',          label: 'Verifikasi Presensi',   icon: ClipboardCheck },
   { to: '/kotak-masuk',         label: 'Kotak Masuk',           icon: Mail },
   { to: '/jadwal',              label: 'Manajemen Jadwal',      icon: Calendar },
   { to: '/pengaturan-geofence', label: 'Lokasi Presensi',       icon: MapPin },
-  { to: '/ganti-password',      label: 'Ganti Password',        icon: KeyRound },        // BARU
+  { to: '/profil',              label: 'Profil Admin',          icon: UserCircle },   // ← GANTI
 ];
 
 export default function Sidebar() {
@@ -78,8 +78,15 @@ export default function Sidebar() {
 
         {/* ================= User + Logout ================= */}
         <div className="border-t border-gray-100 p-3 shrink-0 space-y-2">
-          {/* Info user */}
-          <div className="flex items-center gap-3 px-2 py-2">
+          {/* Info user — bisa diklik untuk ke halaman profil */}
+          <NavLink
+            to="/profil"
+            className={({ isActive }) =>
+              `flex items-center gap-3 px-2 py-2 rounded-lg transition ${
+                isActive ? 'bg-navy-50' : 'hover:bg-gray-50'
+              }`
+            }
+          >
             <div className="w-9 h-9 rounded-full bg-navy-100 text-navy-700 flex items-center justify-center font-bold text-sm shrink-0">
               {user?.name?.[0]?.toUpperCase() ?? 'A'}
             </div>
@@ -87,9 +94,9 @@ export default function Sidebar() {
               <p className="text-sm font-semibold text-gray-900 truncate">{user?.name ?? 'Admin'}</p>
               <p className="text-[11px] text-gray-500 truncate">{user?.email ?? '-'}</p>
             </div>
-          </div>
+          </NavLink>
 
-          {/* Tombol logout yang lebih rapi */}
+          {/* Tombol logout */}
           <button
             type="button"
             onClick={() => setLogoutOpen(true)}
@@ -109,7 +116,7 @@ export default function Sidebar() {
         </div>
       </aside>
 
-      {/* Konfirmasi logout — tidak diubah */}
+      {/* Konfirmasi logout */}
       <Modal
         open={logoutOpen}
         title="Keluar dari aplikasi?"
