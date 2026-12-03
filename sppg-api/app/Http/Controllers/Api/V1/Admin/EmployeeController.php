@@ -92,7 +92,7 @@ class EmployeeController extends Controller
         $employees = User::with('employeeProfile')
             ->where('role', 'employee')
             ->orderBy('name')
-            ->paginate(10);
+            ->paginate(min(max((int) $request->query('per_page', 10), 1), 100));
 
         return response()->json([
             'message' => 'Daftar pegawai berhasil diambil.',

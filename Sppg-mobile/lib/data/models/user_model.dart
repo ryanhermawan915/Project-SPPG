@@ -53,20 +53,26 @@ class UserModel {
         mataJabatan: '-',
       );
 
-  /// Hasil GET /auth/me. Sesuaikan nama key kalau backend berbeda.
+  /// Hasil GET /auth/me atau objek "user" dari login.
+  /// Backend menaruh data pegawai di dalam "employee_profile".
   factory UserModel.fromJson(Map<String, dynamic> json) {
-    final registered = pick(json, ['is_face_registered', 'face_registered']);
+    final profile = json['employee_profile'] is Map<String, dynamic>
+        ? json['employee_profile'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    final data = <String, dynamic>{...json, ...profile};
+
+    final registered = pick(data, ['is_face_registered', 'face_registered']);
     return UserModel(
-      nip: pickString(json, ['nip'], fallback: '-'),
-      nama: pickString(json, ['name', 'nama'], fallback: '-'),
-      email: pickString(json, ['email'], fallback: '-'),
-      noHp: pickString(json, ['phone', 'no_hp', 'phone_number'], fallback: '-'),
+      nip: pickString(data, ['nip', 'employee_number'], fallback: '-'),
+      nama: pickString(data, ['name', 'nama'], fallback: '-'),
+      email: pickString(data, ['email'], fallback: '-'),
+      noHp: pickString(data, ['phone', 'no_hp', 'phone_number'], fallback: '-'),
       jenisKelamin:
-          pickString(json, ['gender', 'jenis_kelamin'], fallback: '-'),
+          pickString(data, ['gender', 'jenis_kelamin'], fallback: '-'),
       mataJabatan: pickString(
-          json, ['subject', 'mata_pelajaran', 'jabatan', 'position'],
+          data, ['subject', 'mata_pelajaran', 'jabatan', 'position'],
           fallback: '-'),
-      fotoProfil: pick(json, ['photo_url', 'photo', 'foto_profil', 'avatar'])
+      fotoProfil: pick(data, ['photo_url', 'photo', 'foto_profil', 'avatar'])
           ?.toString(),
       isFaceRegistered: registered == true || registered == 1,
     );

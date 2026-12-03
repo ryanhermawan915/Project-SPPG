@@ -16,15 +16,26 @@ class LeaveRepository {
   }
 
   /// POST /leave-requests
+  ///
+  /// Backend memakai: request_type (permission|sick), start_date, end_date
+  /// (format yyyy-MM-dd), dan reason. Kolom "subject" tidak ada, jadi subjek
+  /// digabung ke baris pertama "reason" (dipisah lagi saat ditampilkan).
   static Future<void> create({
     required MessageType type,
     required String subject,
     required String description,
+    required DateTime startDate,
+    required DateTime endDate,
   }) async {
+    String fmt(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
+        '${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+
     await ApiClient.post(ApiConstants.leaveRequests, body: {
-      'type': type == MessageType.izin ? 'izin' : 'sakit',
-      'subject': subject,
-      'description': description,
+      'request_type': type == MessageType.izin ? 'permission' : 'sick',
+      'start_date': fmt(startDate),
+      'end_date': fmt(endDate),
+      'reason': '$subject\n$description',
     });
   }
 
