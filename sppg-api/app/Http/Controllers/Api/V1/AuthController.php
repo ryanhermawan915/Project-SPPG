@@ -15,15 +15,21 @@ class AuthController extends Controller
      */
     public function login(Request $request): JsonResponse
     {
+        // Login bisa memakai email (aplikasi admin) atau NIP (aplikasi mobile)
         $validated = $request->validate([
-            'email' => 'required|email',
+            'email' => 'required_without:nip|nullable|email',
+            'nip' => 'required_without:email|nullable|string|max:50',
             'password' => 'required|string',
             'device_name' => 'nullable|string|max:100',
         ]);
 
-        $email = strtolower(trim($validated['email']));
-
-        $user = User::where('email', $email)->first();
+        if (! empty($validated['nip'])) {
+            $user = User::whereHas('employeeProfile', function ($query) use ($validated) {
+                $query->where('employee_number', trim($validated['nip']));
+            })->first();
+        } else {
+            $user = User::where('email', strtolower(trim($validated['email'])))->first();
+        }
 
         if (! $user || ! Hash::check(
             $validated['password'],
@@ -138,6 +144,15 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Logout berhasil.',
+        ]);
+    }
+
+    public function logoutAll(Request $request): JsonResponse
+    {
+        $request->user()->tokens()->delete();
+
+        return response()->json([
+            'message' => 'Semua sesi berhasil diakhiri.',
         ]);
     }
 }

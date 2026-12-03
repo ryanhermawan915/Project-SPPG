@@ -4,7 +4,13 @@ class ApiConstants {
 
   /// Emulator Android: pakai 10.0.2.2 untuk mengakses localhost komputer.
   /// HP asli: pakai IP komputer (contoh http://192.168.1.10:8000) atau domain server.
-  static const String baseUrl = 'http://10.0.2.2:8000';
+  ///
+  /// Bisa diganti tanpa mengedit file ini, misalnya untuk HP asli:
+  /// flutter run --dart-define=API_BASE_URL=http://192.168.20.62:8000
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://10.0.2.2:8000',
+  );
   static const String prefix = '/api/v1';
 
   // A. Auth

@@ -19,6 +19,8 @@ class _MessagePageState extends State<MessagePage> {
   final _keteranganController = TextEditingController();
   MessageType _type = MessageType.izin;
   bool _isSubmitting = false;
+  DateTime _startDate = DateTime.now();
+  DateTime _endDate = DateTime.now();
 
   List<MessageModel> _messages = [];
   bool _isLoadingList = true;
@@ -45,6 +47,52 @@ class _MessagePageState extends State<MessagePage> {
     }
   }
 
+  String _fmtDate(DateTime d) => '${d.day.toString().padLeft(2, '0')}/'
+      '${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  String _statusLabel(String status) {
+    switch (status) {
+      case 'pending':
+        return 'Menunggu';
+      case 'approved':
+        return 'Disetujui';
+      case 'rejected':
+        return 'Ditolak';
+      default:
+        return status;
+    }
+  }
+
+  Future<void> _pickDate({required bool isStart}) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: isStart ? _startDate : _endDate,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 1, 12, 31),
+    );
+    if (picked == null || !mounted) return;
+
+    if (!isStart && picked.isBefore(_startDate)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tanggal selesai tidak boleh sebelum tanggal mulai'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      if (isStart) {
+        _startDate = picked;
+        if (_endDate.isBefore(_startDate)) _endDate = _startDate;
+      } else {
+        _endDate = picked;
+      }
+    });
+  }
+
   Future<void> _submit() async {
     if (_subjekController.text.trim().isEmpty ||
         _keteranganController.text.trim().isEmpty) {
@@ -64,10 +112,16 @@ class _MessagePageState extends State<MessagePage> {
         type: _type,
         subject: _subjekController.text.trim(),
         description: _keteranganController.text.trim(),
+        startDate: _startDate,
+        endDate: _endDate,
       );
       if (!mounted) return;
       _subjekController.clear();
       _keteranganController.clear();
+      setState(() {
+        _startDate = DateTime.now();
+        _endDate = DateTime.now();
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Pesan berhasil dikirim'),
@@ -177,6 +231,28 @@ class _MessagePageState extends State<MessagePage> {
                                 selected: _type == MessageType.sakit,
                                 onTap: () =>
                                     setState(() => _type = MessageType.sakit),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Periode izin / sakit
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _DateField(
+                                label: 'Mulai',
+                                value: _fmtDate(_startDate),
+                                onTap: () => _pickDate(isStart: true),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _DateField(
+                                label: 'Selesai',
+                                value: _fmtDate(_endDate),
+                                onTap: () => _pickDate(isStart: false),
                               ),
                             ),
                           ],
@@ -309,6 +385,29 @@ class _MessagePageState extends State<MessagePage> {
                                       color: AppColors.textSecondary,
                                     ),
                                   ),
+                                  if (m.startDate.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '${m.startDate} s/d ${m.endDate} · '
+                                      '${_statusLabel(m.status)}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                  if (m.catatanAdmin != null &&
+                                      m.catatanAdmin!.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Catatan admin: ${m.catatanAdmin}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -359,6 +458,61 @@ class _TypeButton extends StatelessWidget {
             fontWeight: FontWeight.w600,
             color: selected ? Colors.white : AppColors.textSecondary,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DateField extends StatelessWidget {
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  const _DateField({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.calendar_today,
+                size: 16, color: AppColors.textSecondary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -10,6 +10,10 @@ class MessageModel {
   final String keterangan;
   final DateTime tanggalKirim;
   final String? lampiranPath;
+  final String status; // pending | approved | rejected
+  final String startDate;
+  final String endDate;
+  final String? catatanAdmin;
 
   MessageModel({
     required this.id,
@@ -19,6 +23,10 @@ class MessageModel {
     required this.keterangan,
     required this.tanggalKirim,
     this.lampiranPath,
+    this.status = '',
+    this.startDate = '',
+    this.endDate = '',
+    this.catatanAdmin,
   });
 
   String get typeLabel => type == MessageType.izin ? 'Izin' : 'Sakit';
@@ -34,20 +42,42 @@ class MessageModel {
 
   /// Hasil GET /leave-requests, GET /leave-requests/{id}, POST /leave-requests.
   factory MessageModel.fromJson(Map<String, dynamic> json) {
-    final type = pickString(json, ['type', 'jenis']).toLowerCase();
+    final type =
+        pickString(json, ['request_type', 'type', 'jenis']).toLowerCase();
+
+    // Backend hanya punya kolom "reason". Baris pertama dipakai sebagai subjek,
+    // sisanya sebagai keterangan.
+    final reason = pickString(json, ['reason', 'description', 'keterangan']);
+    var subjek = pickString(json, ['subject', 'subjek']);
+    var keterangan = reason;
+    if (subjek.isEmpty) {
+      final idx = reason.indexOf('\n');
+      if (idx >= 0) {
+        subjek = reason.substring(0, idx).trim();
+        keterangan = reason.substring(idx + 1).trim();
+      } else {
+        subjek = reason;
+        keterangan = '';
+      }
+    }
+
     return MessageModel(
       id: pickString(json, ['id']),
       nip: pickString(json, ['nip']),
       type: (type == 'sakit' || type == 'sick')
           ? MessageType.sakit
           : MessageType.izin,
-      subjek: pickString(json, ['subject', 'subjek']),
-      keterangan: pickString(json, ['description', 'keterangan']),
+      subjek: subjek,
+      keterangan: keterangan,
       tanggalKirim: parseDateTime(
               pick(json, ['created_at', 'tanggal_kirim', 'date'])) ??
           DateTime.now(),
       lampiranPath: pick(json, ['attachment_url', 'attachment', 'lampiran'])
           ?.toString(),
+      status: pickString(json, ['status']),
+      startDate: pickString(json, ['start_date']),
+      endDate: pickString(json, ['end_date']),
+      catatanAdmin: pick(json, ['review_notes'])?.toString(),
     );
   }
 }
