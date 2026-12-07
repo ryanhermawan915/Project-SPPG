@@ -1,9 +1,10 @@
+import glob
+import os
+import time
 
 import cv2
 import numpy as np
 import onnxruntime as ort
-import os
-import glob
 from retinaface import RetinaFace
 
 
@@ -180,6 +181,8 @@ if not camera.isOpened():
 
 reference_embedding = None
 current_embedding = None
+last_action_time = 0.0
+ACTION_COOLDOWN_SEC = 0.5
 
 print("\n================================")
 print("       FACE MATCHING SPPG")
@@ -209,12 +212,13 @@ while True:
         threshold=0.5
     )
 
-    if isinstance(faces, dict):
+    face_data = (
+        next(iter(faces.values()), None)
+        if isinstance(faces, dict) and len(faces) > 0
+        else None
+    )
 
-        # Menggunakan wajah pertama
-        face_data = next(
-            iter(faces.values())
-        )
+    if face_data is not None:
 
         landmarks = face_data["landmarks"]
 
@@ -284,13 +288,15 @@ while True:
     )
 
     key = cv2.waitKey(1) & 0xFF
+    now = time.time()
 
 
     # ==================================
     # TOMBOL R: DAFTARKAN WAJAH
     # ==================================
 
-    if key == ord("r"):
+    if key == ord("r") and (now - last_action_time) >= ACTION_COOLDOWN_SEC:
+        last_action_time = now
 
         if current_embedding is not None:
 
@@ -318,7 +324,8 @@ while True:
     # TOMBOL T: TES EMBEDDING
     # ==================================
 
-    if key == ord("t"):
+    if key == ord("t") and (now - last_action_time) >= ACTION_COOLDOWN_SEC:
+        last_action_time = now
 
         if current_embedding is not None:
 
