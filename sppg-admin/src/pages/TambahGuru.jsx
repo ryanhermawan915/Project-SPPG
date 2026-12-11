@@ -106,6 +106,7 @@ export default function TambahGuru() {
       // 3) Tampilkan popup kredensial
       setCredential({
         name: created.name ?? form.nama,
+        nip: created.employee_number ?? form.nip,
         email: created.email ?? form.email,
         temporary_password: created.temporary_password,
       });
