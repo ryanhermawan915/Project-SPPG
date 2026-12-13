@@ -16,7 +16,7 @@ import Card from '../components/Card';
 import Badge from '../components/Badge';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
-import employeeService from '../services/employeeService';
+import { employeeService } from '../services/employeeService';
 
 export default function DataGuru() {
   const [guru, setGuru] = useState([]);

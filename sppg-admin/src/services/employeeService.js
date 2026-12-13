@@ -52,32 +52,37 @@ export const employeeService = {
   activate: (id) => api.patch(`/admin/employees/${id}/activate`).then(unwrap),
   deactivate: (id) => api.patch(`/admin/employees/${id}/deactivate`).then(unwrap),
 
-  // ---------------- Face image ----------------
+  // ---------------- Face images ----------------
   /**
-   * Upload satu foto wajah.
-   * @param {string|number} id   ID pegawai
-   * @param {File} file          File object (bukan base64)
-   * @param {string} [label]     Label opsional: depan/kiri/kanan/atas/bawah
+   * Upload enam foto wajah sekaligus.
+   * @param {string|number} id ID pegawai
+   * @param {Object} photos Objek foto dari FaceRegistration
    */
-  uploadFaceImage: (id, file, label) => {
+  uploadFaceImages: (id, photos) => {
     const fd = new FormData();
-    fd.append('image', file); // ⚠️ sesuaikan nama field dengan backend
-    if (label) fd.append('label', label);
+    const urutan = ['depan', 'kiri', 'kanan', 'atas', 'bawah', 'senyum'];
+
+    for (const key of urutan) {
+      const file = photos?.[key]?.file;
+
+      if (!file) {
+        throw new Error(`Foto ${key} belum tersedia.`);
+      }
+
+      fd.append('images[]', file);
+      fd.append('angles[]', key);
+    }
 
     return api
-      .post(`/admin/employees/${id}/face-images`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      .post(`/admin/employees/${id}/face-images`, fd)
       .then(unwrap);
   },
-
-  getFaceImage: (id, imageId) =>
-    api
-      .get(`/admin/employees/${id}/face-images/${imageId}`, { responseType: 'blob' })
-      .then((r) => r.data),
-
-  deleteFaceImage: (id, imageId) =>
-    api.delete(`/admin/employees/${id}/face-images/${imageId}`).then(unwrap),
+    /**
+   * Mengambil file foto wajah yang sudah tersimpan.
+   */
+  getFaceImage: (employeeId, imageId) =>
+    api.get(
+      `/admin/employees/${employeeId}/face-images/${imageId}`,
+      { responseType: 'blob' }
+    ),
 };
-
-export default employeeService;

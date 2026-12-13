@@ -1,0 +1,21 @@
+# Face and liveness detection
+numpy
+opencv-contrib-python
+retina-face
+tensorflow
+tf-keras
+
+# MobileFaceNet ONNX inference
+onnxruntime
+
+# MiniFASNet training and inference
+torch
+torchvision
+
+# Image and training utilities
+Pillow
+easydict
+tensorboardX
+tqdm
+
+flask
