@@ -5,8 +5,6 @@ import {
   Search,
   Plus,
   Pencil,
-  UserCheck,
-  UserX,
   CheckCircle2,
   PowerOff,
   Power
