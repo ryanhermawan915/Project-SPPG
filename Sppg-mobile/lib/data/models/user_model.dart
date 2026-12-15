@@ -37,7 +37,7 @@ class UserModel {
       email: email ?? this.email,
       noHp: noHp ?? this.noHp,
       jenisKelamin: jenisKelamin ?? this.jenisKelamin,
-      mataJabatan: mataPelajaran ?? this.mataJabatan,
+      mataJabatan: mataPelajaran ?? mataJabatan,
       fotoProfil: fotoProfil ?? this.fotoProfil,
       isFaceRegistered: isFaceRegistered ?? this.isFaceRegistered,
     );

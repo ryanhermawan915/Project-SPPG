@@ -4,14 +4,14 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Services\FaceRecognitionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 class EmployeeController extends Controller
 {
@@ -297,14 +297,12 @@ class EmployeeController extends Controller
      */
     public function uploadFaceImages(Request $request, int $userId): JsonResponse
     {
-        // Pastikan hanya admin yang dapat mengunggah foto.
         if ($request->user()->role !== 'admin') {
             return response()->json([
                 'message' => 'Akses ditolak. Hanya admin yang diizinkan.',
             ], 403);
         }
 
-        // Cari akun karyawan.
         $employee = User::where('role', 'employee')->find($userId);
 
         if (! $employee) {
@@ -313,95 +311,259 @@ class EmployeeController extends Controller
             ], 404);
         }
 
-        // Validasi foto yang diunggah.
+        // Setiap pegawai wajib memiliki enam foto dengan urutan yang ditentukan.
+        $requiredAngles = [
+            'depan',
+            'kiri',
+            'kanan',
+            'atas',
+            'bawah',
+            'senyum',
+        ];
+
         $validated = $request->validate([
-            'images' => 'required|array|min:1',
+            'images' => 'required|array|size:6',
             'images.*' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
-            'angles' => 'sometimes|array',
-            'angles.*' => 'nullable|string|max:30',
+            'angles' => 'required|array|size:6',
+            'angles.*' => 'required|string|distinct|in:depan,kiri,kanan,atas,bawah,senyum',
         ]);
 
-        $faceService = app(FaceRecognitionService::class);
+        if (array_values($validated['angles']) !== $requiredAngles) {
+            return response()->json([
+                'message' => 'Urutan foto wajah tidak sesuai. Gunakan urutan depan, kiri, kanan, atas, bawah, dan senyum.',
+            ], 422);
+        }
 
-        $storedPaths = [];
+        $faceApiUrl = rtrim(config('services.face_recognition.url'), '/');
+        $apiKey = config('services.face_recognition.api_key');
+
+        if (empty($apiKey)) {
+            return response()->json([
+                'message' => 'Konfigurasi API Face Recognition belum tersedia.',
+            ], 503);
+        }
+
+        // Periksa ketersediaan Python dan versi model.
+        try {
+            $healthResponse = Http::timeout(10)
+                ->get($faceApiUrl . '/health');
+
+            if (! $healthResponse->successful()
+                || empty($healthResponse->json('model'))) {
+                return response()->json([
+                    'message' => 'Layanan Face Recognition tidak siap.',
+                ], 503);
+            }
+
+            $modelVersion = $healthResponse->json('model');
+
+            // Kirim enam foto ke Python untuk proses enrollment.
+            $pythonRequest = Http::timeout(
+                (int) config('services.face_recognition.timeout', 120)
+            )->withHeaders([
+                'X-API-KEY' => $apiKey,
+            ]);
+
+            foreach ($request->file('images') as $image) {
+                $contents = file_get_contents($image->getRealPath());
+
+                if ($contents === false) {
+                    return response()->json([
+                        'message' => 'Gagal membaca salah satu foto wajah.',
+                    ], 422);
+                }
+
+                $pythonRequest = $pythonRequest->attach(
+                    'images',
+                    $contents,
+                    $image->getClientOriginalName()
+                );
+            }
+
+            $pythonResponse = $pythonRequest->post(
+                $faceApiUrl . '/api/enroll',
+                []
+            );
+
+        } catch (\Illuminate\Http\Client\ConnectionException $exception) {
+            Log::error('Koneksi ke Face Recognition gagal.', [
+                'employee_id' => $employee->id,
+            ]);
+
+            return response()->json([
+                'message' => 'Tidak dapat terhubung ke layanan Face Recognition.',
+            ], 503);
+        }
+
+        $pythonData = $pythonResponse->json();
+        $enrollment = $pythonData['data'] ?? [];
+
+        // Pastikan Python berhasil memproses keenam foto.
+        if (
+            ! $pythonResponse->successful()
+            || ($pythonData['status'] ?? null) !== 'success'
+            || ($enrollment['total_images'] ?? 0) !== 6
+            || ($enrollment['valid_count'] ?? 0) !== 6
+            || ! is_array($enrollment['items'] ?? null)
+            || count($enrollment['items']) !== 6
+        ) {
+            $failedItems = collect($enrollment['items'] ?? [])
+                ->where('valid', false)
+                ->map(fn ($item) => [
+                    'index' => $item['index'] ?? null,
+                    'reason' => $item['reason'] ?? null,
+                    'message' => $item['message'] ?? 'Foto tidak lolos pemeriksaan.',
+                ])
+                ->values();
+
+            return response()->json([
+                'message' => $pythonData['message']
+                    ?? 'Enrollment gagal. Pastikan keenam foto berhasil diproses.',
+                'failed_images' => $failedItems,
+            ], 422);
+        }
+
+        foreach ($enrollment['items'] as $item) {
+            if (($item['valid'] ?? false) !== true) {
+                return response()->json([
+                    'message' => 'Terdapat foto yang tidak lolos pemeriksaan wajah.',
+                ], 422);
+            }
+        }
+
+        // Validasi embedding hasil Python.
+        $embedding = $enrollment['mean_embedding'] ?? null;
+
+        if (
+            ! is_array($embedding)
+            || count($embedding) !== 512
+        ) {
+            return response()->json([
+                'message' => 'Embedding wajah yang diterima tidak valid.',
+            ], 422);
+        }
+
+        foreach ($embedding as $value) {
+            if (! is_numeric($value) || ! is_finite((float) $value)) {
+                return response()->json([
+                    'message' => 'Terdapat nilai embedding yang tidak valid.',
+                ], 422);
+            }
+        }
+
+        // Ambil profil lama agar tetap bisa dipertahankan jika proses gagal.
+        $oldProfile = $employee->faceProfile()
+            ->with('images')
+            ->first();
+
+        $oldImagePaths = $oldProfile
+            ? $oldProfile->images->pluck('image_path')->all()
+            : [];
+
+        $oldReferencePath = $oldProfile?->reference_path;
+
+        $newStoredPaths = [];
+        $newReferencePath = null;
 
         try {
-            DB::transaction(function () use (
-                $employee,
-                $request,
-                &$storedPaths,
-                $faceService
-            ) {
-                // Buat profil wajah jika belum tersedia.
-                $faceProfile = $employee->faceProfile()->firstOrCreate(
-                    [],
-                    [
-                        'is_active' => false,
-                    ]
+            // Simpan enam foto ke private storage.
+            foreach ($request->file('images') as $index => $image) {
+                $path = $image->store(
+                    "face-profiles/{$employee->id}",
+                    'private'
                 );
 
+                if (! $path) {
+                    throw new \RuntimeException('Gagal menyimpan foto wajah.');
+                }
+
+                $newStoredPaths[] = $path;
+            }
+
+            // Simpan embedding dalam bentuk terenkripsi.
+            $newReferencePath = sprintf(
+                'face-profiles/%s/reference_%s.enc',
+                $employee->id,
+                Str::uuid()
+            );
+
+            $encryptedEmbedding = Crypt::encryptString(
+                json_encode($embedding, JSON_THROW_ON_ERROR)
+            );
+
+            if (! Storage::disk('private')->put(
+                $newReferencePath,
+                $encryptedEmbedding
+            )) {
+                throw new \RuntimeException('Gagal menyimpan embedding wajah.');
+            }
+
+            $newStoredPaths[] = $newReferencePath;
+
+            // Perbarui database setelah semua file berhasil disiapkan.
+            $faceProfile = DB::transaction(function () use (
+                $employee,
+                $request,
+                $newStoredPaths,
+                $newReferencePath,
+                $modelVersion
+            ) {
+                $faceProfile = $employee->faceProfile()->firstOrCreate(
+                    [],
+                    ['is_active' => false]
+                );
+
+                $faceProfile->images()->delete();
+
                 foreach ($request->file('images') as $index => $image) {
-                    // Simpan foto di private storage.
-                    $path = $image->store(
-                        "face-profiles/{$employee->id}",
-                        'private'
-                    );
-
-                    if (! $path) {
-                        throw new \RuntimeException(
-                            'Gagal menyimpan foto wajah.'
-                        );
-                    }
-
-                    $storedPaths[] = $path;
-
-                    // Ambil embedding wajah dari layanan face recognition.
-                    $analysis = $faceService->embed($image);
-
-                    if (! ($analysis['face_detected'] ?? false)) {
-                        throw ValidationException::withMessages([
-                            "images.{$index}" => 'Wajah tidak terdeteksi pada foto ke-' . ($index + 1) . '.',
-                        ]);
-                    }
-
-                    if (($analysis['faces_count'] ?? 0) > 1) {
-                        throw ValidationException::withMessages([
-                            "images.{$index}" => 'Foto ke-' . ($index + 1) . ' berisi lebih dari satu wajah.',
-                        ]);
-                    }
-
-                    // Simpan informasi foto ke database.
                     $faceProfile->images()->create([
-                        'image_path' => $path,
-                        'angle' => $request->input("angles.{$index}") ?: 'other',
-                        'embedding' => $analysis['embedding'],
+                        'image_path' => $newStoredPaths[$index],
+                        'angle' => $request->input("angles.{$index}"),
                     ]);
                 }
 
-                // Aktifkan profil wajah setelah embedding tersimpan.
                 $faceProfile->update([
-                    'is_active' => true,
-                    'model_version' => 'mobilefacenet-v1',
+                    'reference_path' => $newReferencePath,
+                    'model_version' => $modelVersion,
                     'registered_at' => now(),
+                    'is_active' => true,
                 ]);
+
+                return $faceProfile;
             });
+
         } catch (\Throwable $exception) {
-            // Hapus file jika proses database gagal.
-            foreach ($storedPaths as $path) {
+            // Bersihkan file baru jika penyimpanan atau transaksi gagal.
+            foreach ($newStoredPaths as $path) {
                 Storage::disk('private')->delete($path);
             }
 
             throw $exception;
         }
 
-        $faceProfile = $employee->faceProfile()->with('images')->first();
+        // Hapus foto dan embedding lama setelah database berhasil diperbarui.
+        $oldPaths = array_filter([
+            ...$oldImagePaths,
+            $oldReferencePath,
+        ]);
+
+        foreach ($oldPaths as $path) {
+            if (! in_array($path, $newStoredPaths, true)) {
+                Storage::disk('private')->delete($path);
+            }
+        }
+
+        $faceProfile->load('images');
 
         return response()->json([
-            'message' => 'Foto wajah berhasil diunggah.',
+            'message' => 'Registrasi wajah berhasil. Keenam foto lolos pemeriksaan.',
             'data' => [
                 'employee_id' => $employee->id,
                 'face_profile_id' => $faceProfile->id,
                 'total_images' => $faceProfile->images->count(),
+                'valid_count' => 6,
+                'model_version' => $faceProfile->model_version,
+                'is_active' => $faceProfile->is_active,
                 'images' => $faceProfile->images->map(function ($image) {
                     return [
                         'id' => $image->id,
@@ -547,11 +709,6 @@ class EmployeeController extends Controller
             return [
                 'total_images' => $totalImages,
                 'is_active' => false,
-            ];
-
-            return [
-                'total_images' => $totalImages,
-                'is_active' => $faceProfile->fresh()->is_active,
             ];
         });
 

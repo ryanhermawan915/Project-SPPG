@@ -43,4 +43,10 @@ return [
         'timeout' => (int) env('FACE_API_TIMEOUT', 60),
     ],
 
+    'face_recognition' => [
+        'url' => env('FACE_API_URL', 'http://127.0.0.1:5000'),
+        'api_key' => env('FACE_API_KEY'),
+        'timeout' => env('FACE_API_TIMEOUT', 120),
+    ],
+
 ];
