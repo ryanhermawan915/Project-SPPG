@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import '../constants/api_constants.dart';
 import 'token_storage.dart';
@@ -18,7 +19,8 @@ class ApiException implements Exception {
 class ApiClient {
   ApiClient._();
 
-  static const _timeout = Duration(seconds: 20);
+  // Pengenalan wajah di server bisa lama saat pertama kali (memuat model)
+  static const _timeout = Duration(seconds: 60);
 
   /// Dipanggil kalau server membalas 401 (token habis / tidak valid).
   /// Diisi di main.dart untuk kembali ke halaman login.
@@ -61,10 +63,25 @@ class ApiClient {
       final request = http.MultipartRequest('POST', _uri(path))
         ..headers.addAll(await _headers(json: false))
         ..fields.addAll(fields)
-        ..files.add(await http.MultipartFile.fromPath(fileField, filePath));
+        ..files.add(await _multipartFile(fileField, filePath));
       final streamed = await request.send();
       return http.Response.fromStream(streamed);
     });
+  }
+
+  /// Membuat file multipart dari path foto.
+  /// Di web, path foto berupa blob URL (bukan file), jadi isinya dibaca lewat HTTP.
+  static Future<http.MultipartFile> _multipartFile(
+      String field, String path) async {
+    if (kIsWeb) {
+      final blob = await http.get(Uri.parse(path));
+      return http.MultipartFile.fromBytes(
+        field,
+        blob.bodyBytes,
+        filename: 'photo.jpg',
+      );
+    }
+    return http.MultipartFile.fromPath(field, path);
   }
 
   static Future<dynamic> _send(Future<http.Response> Function() request) async {

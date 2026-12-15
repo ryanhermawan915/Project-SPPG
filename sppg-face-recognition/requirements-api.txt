@@ -1,0 +1,16 @@
+# Semua paket yang dibutuhkan skrip dan api.py
+# Pakai Python 3.11 atau 3.12 (TensorFlow/PyTorch belum tentu tersedia untuk 3.15)
+opencv-python
+numpy
+onnxruntime
+retina-face
+tf-keras
+torch
+torchvision
+easydict
+tensorboardX
+tqdm
+Pillow
+fastapi
+uvicorn[standard]
+python-multipart

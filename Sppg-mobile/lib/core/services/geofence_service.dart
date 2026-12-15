@@ -1,5 +1,8 @@
 import 'package:geolocator/geolocator.dart';
 
+import '../constants/api_constants.dart';
+import 'api_client.dart';
+
 class GeofenceResult {
   final bool isInside;
   final double distanceMeters;
@@ -16,17 +19,43 @@ class GeofenceResult {
   });
 }
 
+/// Titik pusat dan radius area presensi.
+class SchoolArea {
+  final double latitude;
+  final double longitude;
+  final double radiusMeters;
+
+  const SchoolArea({
+    required this.latitude,
+    required this.longitude,
+    required this.radiusMeters,
+  });
+}
+
 class GeofenceService {
-  // Koordinat sekolah (GANTI dengan lokasi sekolah Anda yang sebenarnya)
-  // Contoh: Universitas Teknologi Yogyakarta
-  static const double schoolLat = -7.7598;
-  static const double schoolLng = 110.4080;
-  static const double radiusMeters = 200; // Radius 200 meter
+  /// Titik sekolah diambil dari server. Nilainya diatur admin di
+  /// "Pengaturan Lokasi Presensi", jadi tidak ditulis tetap di aplikasi.
+  static Future<SchoolArea> _loadSchoolArea() async {
+    final data = await ApiClient.get(ApiConstants.schoolLocation);
+    final map = data is Map ? data : <dynamic, dynamic>{};
+
+    final lat = double.tryParse('${map['latitude']}');
+    final lng = double.tryParse('${map['longitude']}');
+    final radius = double.tryParse('${map['radius_meters']}');
+
+    if (lat == null || lng == null || radius == null) {
+      throw const ApiException('Data lokasi sekolah dari server tidak lengkap.');
+    }
+    return SchoolArea(latitude: lat, longitude: lng, radiusMeters: radius);
+  }
 
   /// Cek apakah user berada dalam radius sekolah
   static Future<GeofenceResult> checkLocation() async {
     try {
-      // 1. Cek service lokasi aktif?
+      // 1. Ambil titik sekolah dari server
+      final area = await _loadSchoolArea();
+
+      // 2. Cek service lokasi aktif?
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         return GeofenceResult(
@@ -36,7 +65,7 @@ class GeofenceService {
         );
       }
 
-      // 2. Cek permission
+      // 3. Cek permission
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -57,7 +86,7 @@ class GeofenceService {
         );
       }
 
-      // 3. Ambil posisi user
+      // 4. Ambil posisi user
       final position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
       ).timeout(
@@ -65,19 +94,25 @@ class GeofenceService {
         onTimeout: () => throw Exception('Timeout mendapatkan lokasi'),
       );
 
-      // 4. Hitung jarak ke sekolah
+      // 5. Hitung jarak ke sekolah
       final distance = Geolocator.distanceBetween(
         position.latitude,
         position.longitude,
-        schoolLat,
-        schoolLng,
+        area.latitude,
+        area.longitude,
       );
 
       return GeofenceResult(
-        isInside: distance <= radiusMeters,
+        isInside: distance <= area.radiusMeters,
         distanceMeters: distance,
         userLat: position.latitude,
         userLng: position.longitude,
+      );
+    } on ApiException catch (e) {
+      return GeofenceResult(
+        isInside: false,
+        distanceMeters: -1,
+        errorMessage: e.message,
       );
     } catch (e) {
       return GeofenceResult(

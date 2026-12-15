@@ -5,6 +5,8 @@ use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\AttendanceController;
+use App\Http\Controllers\Api\V1\FaceController;
+use App\Http\Controllers\Api\V1\SchoolAreaController;
 use App\Http\Controllers\Api\V1\LeaveRequestController;
 use App\Http\Controllers\Api\V1\DashboardController;
 
@@ -129,6 +131,22 @@ Route::prefix('v1/leave-requests')
         Route::post('/', [LeaveRequestController::class, 'store']);
         Route::get('/', [LeaveRequestController::class, 'index']);
         Route::get('/{id}', [LeaveRequestController::class, 'show']);
+    });
+
+
+// SCHOOL LOCATION (EMPLOYEE) - titik dan radius area presensi
+Route::prefix('v1/school-location')
+    ->middleware(['auth:sanctum', 'password.changed'])
+    ->group(function () {
+        Route::get('/', [SchoolAreaController::class, 'show']);
+    });
+
+
+// FACE CHECK (EMPLOYEE)
+Route::prefix('v1/face')
+    ->middleware(['auth:sanctum', 'password.changed'])
+    ->group(function () {
+        Route::post('/check', [FaceController::class, 'check']);
     });
 
 

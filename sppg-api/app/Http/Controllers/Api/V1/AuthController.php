@@ -62,6 +62,7 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
+                'is_face_registered' => (bool) $user->faceProfile?->is_active,
                 'account_status' => $user->account_status,
                 'must_change_password' => $user->must_change_password,
                 'employee_profile' => $profile ? [
@@ -88,6 +89,7 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
+                'is_face_registered' => (bool) $user->faceProfile?->is_active,
                 'account_status' => $user->account_status,
                 'must_change_password' => $user->must_change_password,
                 'employee_profile' => $profile ? [

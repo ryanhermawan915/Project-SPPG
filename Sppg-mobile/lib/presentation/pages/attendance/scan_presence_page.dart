@@ -2,8 +2,8 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/camera_helper.dart';
 import '../../../core/services/api_client.dart';
-import '../../../core/services/face_detection_service.dart';
 import '../../../core/services/geofence_service.dart';
 import '../../../data/repositories/attendance_repository.dart';
 
@@ -16,8 +16,9 @@ class ScanPresencePage extends StatefulWidget {
 
 class _ScanPresencePageState extends State<ScanPresencePage> {
   CameraController? _cameraController;
-  final FaceDetectionService _faceService = FaceDetectionService();
   bool _isCameraInitialized = false;
+  bool _isOpeningCamera = false;
+  String? _cameraError;
   bool _isScanning = false;
   bool _isProcessing = false;
   String _selectedMode = 'Berangkat';
@@ -36,35 +37,30 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
   }
 
   Future<void> _initCamera() async {
+    if (_isOpeningCamera) return;
+    _isOpeningCamera = true;
+    if (mounted) setState(() => _cameraError = null);
+
     try {
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) {
-        setState(() => _locationMessage = 'Kamera tidak tersedia');
+      final controller = await CameraHelper.open();
+      if (!mounted) {
+        // Halaman sudah ditutup: lepas kamera supaya tidak terkunci.
+        await CameraHelper.release(controller);
         return;
       }
-      // Pilih kamera depan
-      final front = cameras.firstWhere(
-        (c) => c.lensDirection == CameraLensDirection.front,
-        orElse: () => cameras.first,
-      );
-
-      final controller = CameraController(
-        front,
-        ResolutionPreset.medium,
-        enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.nv21,
-      );
-
-      await controller.initialize();
-      if (!mounted) return;
-
       setState(() {
         _cameraController = controller;
         _isCameraInitialized = true;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _locationMessage = 'Gagal inisialisasi kamera: $e');
+      setState(() {
+        _cameraController = null;
+        _isCameraInitialized = false;
+        _cameraError = CameraHelper.friendlyMessage(e);
+      });
+    } finally {
+      _isOpeningCamera = false;
     }
   }
 
@@ -101,17 +97,7 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
       // 1. Ambil foto dari kamera
       final XFile photo = await _cameraController!.takePicture();
 
-      // 2. Deteksi wajah
-      final faces = await _faceService.detectFacesFromFile(photo.path);
-      if (!mounted) return;
-      setState(() {
-        _faceDetected = faces.isNotEmpty;
-        _faceMessage = faces.isEmpty
-            ? 'Wajah tidak terdeteksi. Pastikan wajah terlihat jelas.'
-            : 'Wajah terdeteksi (${faces.length} wajah).';
-      });
-
-      // 3. Cek lokasi (geofencing)
+      // 2. Cek lokasi (geofencing)
       final loc = await GeofenceService.checkLocation();
       if (!mounted) return;
       setState(() {
@@ -123,9 +109,9 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
                 : 'Di luar area (${GeofenceService.formatDistance(loc.distanceMeters)})');
       });
 
-      // 4. Tentukan sukses
-      if (faces.isNotEmpty && loc.isInside) {
-        // Wajah & lokasi valid -> kirim ke server
+      // 3. Lokasi valid -> kirim foto ke server. Pengenalan wajah dilakukan
+      //    di server (SPPG Face Recognition), bukan di perangkat.
+      if (loc.isInside) {
         try {
           if (_selectedMode == 'Berangkat') {
             await AttendanceRepository.checkIn(
@@ -141,13 +127,21 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
             );
           }
           if (!mounted) return;
+          setState(() {
+            _faceDetected = true;
+            _faceMessage = 'Wajah terverifikasi oleh server.';
+          });
           _showSuccessDialog();
         } on ApiException catch (e) {
           if (!mounted) return;
+          setState(() {
+            _faceDetected = false;
+            _faceMessage = e.message;
+          });
           _showApiErrorDialog(e.message);
         }
       } else {
-        _showFailureDialog(faces.isEmpty, loc.isInside);
+        _showFailureDialog(false, true);
       }
     } catch (e) {
       if (!mounted) return;
@@ -252,7 +246,6 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
   @override
   void dispose() {
     _cameraController?.dispose();
-    _faceService.dispose();
     super.dispose();
   }
 
@@ -319,9 +312,44 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
                               ),
                           ],
                         )
-                      : const Center(
-                          child: CircularProgressIndicator(color: Colors.white),
-                        ),
+                      : _cameraError != null
+                          ? Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(Icons.videocam_off,
+                                      color: Colors.white70, size: 40),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _cameraError!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  OutlinedButton.icon(
+                                    onPressed: _initCamera,
+                                    icon: const Icon(Icons.refresh,
+                                        color: Colors.white),
+                                    label: const Text(
+                                      'Coba Lagi',
+                                      style: TextStyle(color: Colors.white),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      side: const BorderSide(
+                                          color: Colors.white54),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : const Center(
+                              child: CircularProgressIndicator(
+                                  color: Colors.white),
+                            ),
                 ),
               ),
               const SizedBox(height: 16),

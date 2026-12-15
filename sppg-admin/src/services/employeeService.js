@@ -60,9 +60,11 @@ export const employeeService = {
    * @param {string} [label]     Label opsional: depan/kiri/kanan/atas/bawah
    */
   uploadFaceImage: (id, file, label) => {
+    // Backend (POST /admin/employees/{id}/face-images) membaca array
+    // "images[]" dan "angles[]", bukan "image" dan "label".
     const fd = new FormData();
-    fd.append('image', file); // ⚠️ sesuaikan nama field dengan backend
-    if (label) fd.append('label', label);
+    fd.append('images[]', file);
+    fd.append('angles[]', label || 'other');
 
     return api
       .post(`/admin/employees/${id}/face-images`, fd, {

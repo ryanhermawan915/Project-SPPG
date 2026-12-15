@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\FaceRecognitionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class EmployeeController extends Controller
 {
@@ -319,13 +321,16 @@ class EmployeeController extends Controller
             'angles.*' => 'nullable|string|max:30',
         ]);
 
+        $faceService = app(FaceRecognitionService::class);
+
         $storedPaths = [];
 
         try {
             DB::transaction(function () use (
                 $employee,
                 $request,
-                &$storedPaths
+                &$storedPaths,
+                $faceService
             ) {
                 // Buat profil wajah jika belum tersedia.
                 $faceProfile = $employee->faceProfile()->firstOrCreate(
@@ -350,12 +355,35 @@ class EmployeeController extends Controller
 
                     $storedPaths[] = $path;
 
+                    // Ambil embedding wajah dari layanan face recognition.
+                    $analysis = $faceService->embed($image);
+
+                    if (! ($analysis['face_detected'] ?? false)) {
+                        throw ValidationException::withMessages([
+                            "images.{$index}" => 'Wajah tidak terdeteksi pada foto ke-' . ($index + 1) . '.',
+                        ]);
+                    }
+
+                    if (($analysis['faces_count'] ?? 0) > 1) {
+                        throw ValidationException::withMessages([
+                            "images.{$index}" => 'Foto ke-' . ($index + 1) . ' berisi lebih dari satu wajah.',
+                        ]);
+                    }
+
                     // Simpan informasi foto ke database.
                     $faceProfile->images()->create([
                         'image_path' => $path,
                         'angle' => $request->input("angles.{$index}") ?: 'other',
+                        'embedding' => $analysis['embedding'],
                     ]);
                 }
+
+                // Aktifkan profil wajah setelah embedding tersimpan.
+                $faceProfile->update([
+                    'is_active' => true,
+                    'model_version' => 'mobilefacenet-v1',
+                    'registered_at' => now(),
+                ]);
             });
         } catch (\Throwable $exception) {
             // Hapus file jika proses database gagal.
