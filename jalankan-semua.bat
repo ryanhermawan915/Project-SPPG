@@ -1,9 +1,9 @@
 @echo off
 rem ============================================================
 rem  Menjalankan 3 server sekaligus (masing-masing di jendela sendiri):
-rem    1. API wajah (Python)   port 8001
-rem    2. API Laravel          port 8000
-rem    3. Aplikasi admin       port 5173
+rem    1. API Wajah (Flask, app.py)   port 5000
+rem    2. API Laravel                 port 8000
+rem    3. Aplikasi admin              port 5173
 rem
 rem  Cara pakai:
 rem    - Taruh file ini di folder Project-SPPG-main
@@ -13,10 +13,9 @@ rem ============================================================
 
 set BASE=%~dp0
 set PYENV=env312
-set FACE_KEY=rahasia123
 set PATH=%PATH%;C:\xampp\php
 
-start "1 - API Wajah (8001)" cmd /k "cd /d %BASE%sppg-face-recognition && call %PYENV%\Scripts\activate.bat && set FACE_API_KEY=%FACE_KEY%&& uvicorn api:app --host 127.0.0.1 --port 8001"
+start "1 - API Wajah (5000)" cmd /k "cd /d %BASE%sppg-face-recognition && call %PYENV%\Scripts\activate.bat && python app.py"
 
 start "2 - Laravel (8000)" cmd /k "cd /d %BASE%sppg-api && php artisan serve --port=8000"
 
