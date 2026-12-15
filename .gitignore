@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.mypy_cache/
+
+# Python virtual environments
+.venv/
+.venv-*/
+**/.venv/
+**/.venv-*/
+
+# Face recognition test data and biometric data
+sppg-face-recognition/test_images/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Node.js
+node_modules/
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local backup files
+*.backup
+*.bak

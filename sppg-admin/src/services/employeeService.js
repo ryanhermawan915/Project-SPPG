@@ -4,11 +4,11 @@ import api from './api';
 const unwrap = (res) => res.data?.data ?? res.data;
 
 /* ------------------------------------------------------------------ *
- * Generate password sementara di frontend (Opsi B).
- * Jika backend sudah mengembalikan `temporary_password`, nilai dari
- * backend yang dipakai (lihat create() di bawah) — jadi aman untuk
- * kedua pendekatan.
- * ------------------------------------------------------------------ */
+- Generate password sementara di frontend (Opsi B).
+- Jika backend sudah mengembalikan `temporary_password`, nilai dari
+- backend yang dipakai (lihat create() di bawah) — jadi aman untuk
+- kedua pendekatan.
+- ------------------------------------------------------------------ */
 const generateTempPassword = (length = 10) => {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
   let pwd = '';
@@ -22,13 +22,13 @@ export const employeeService = {
   list: (params) => api.get('/admin/employees', { params }).then(unwrap),
 
   /**
-   * Buat akun pegawai.
+- Buat akun pegawai.
    *
-   * - Jika backend generate password → response berisi `temporary_password`.
-   * - Jika tidak → frontend generate & kirim via field `password` +
-   *   `password_confirmation`, lalu sertakan `temporary_password` di hasil.
+- - Jika backend generate password → response berisi `temporary_password`.
+- - Jika tidak → frontend generate & kirim via field `password` +
+-   `password_confirmation`, lalu sertakan `temporary_password` di hasil.
    *
-   * Return: { ...dataDariBackend, temporary_password }
+- Return: { ...dataDariBackend, temporary_password }
    */
   create: async (payload) => {
     const tempPassword = generateTempPassword();
@@ -52,34 +52,51 @@ export const employeeService = {
   activate: (id) => api.patch(`/admin/employees/${id}/activate`).then(unwrap),
   deactivate: (id) => api.patch(`/admin/employees/${id}/deactivate`).then(unwrap),
 
-  // ---------------- Face image ----------------
+  // ---------------- Face images ----------------
   /**
-   * Upload satu foto wajah.
-   * @param {string|number} id   ID pegawai
-   * @param {File} file          File object (bukan base64)
-   * @param {string} [label]     Label opsional: depan/kiri/kanan/atas/bawah
+   * Upload satu foto wajah (kompatibilitas versi sebelumnya).
    */
   uploadFaceImage: (id, file, label) => {
-    // Backend (POST /admin/employees/{id}/face-images) membaca array
-    // "images[]" dan "angles[]", bukan "image" dan "label".
     const fd = new FormData();
     fd.append('images[]', file);
     fd.append('angles[]', label || 'other');
 
     return api
-      .post(`/admin/employees/${id}/face-images`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      .post(`/admin/employees/${id}/face-images`, fd)
       .then(unwrap);
   },
 
-  getFaceImage: (id, imageId) =>
-    api
-      .get(`/admin/employees/${id}/face-images/${imageId}`, { responseType: 'blob' })
-      .then((r) => r.data),
+  /**
+   * Upload enam foto wajah sekaligus.
+   * @param {string|number} id ID pegawai
+   * @param {Object} photos Objek foto dari FaceRegistration
+   */
+  uploadFaceImages: (id, photos) => {
+    const fd = new FormData();
+    const urutan = ['depan', 'kiri', 'kanan', 'atas', 'bawah', 'senyum'];
 
-  deleteFaceImage: (id, imageId) =>
-    api.delete(`/admin/employees/${id}/face-images/${imageId}`).then(unwrap),
+    for (const key of urutan) {
+      const file = photos?.[key]?.file;
+
+      if (!file) {
+        throw new Error(`Foto ${key} belum tersedia.`);
+      }
+
+      fd.append('images[]', file);
+      fd.append('angles[]', key);
+    }
+
+    return api
+      .post(`/admin/employees/${id}/face-images`, fd)
+      .then(unwrap);
+  },
+
+  /**
+   * Mengambil file foto wajah yang sudah tersimpan.
+   */
+  getFaceImage: (employeeId, imageId) =>
+    api.get(
+      `/admin/employees/${employeeId}/face-images/${imageId}`,
+      { responseType: 'blob' }
+    ),
 };
-
-export default employeeService;
