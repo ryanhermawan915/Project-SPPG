@@ -11,7 +11,15 @@ class FaceProfileImage extends Model
         'face_profile_id',
         'image_path',
         'angle',
+        'embedding',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'embedding' => 'array',
+        ];
+    }
 
     public function faceProfile(): BelongsTo
     {

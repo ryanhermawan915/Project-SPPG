@@ -578,7 +578,6 @@ class EmployeeController extends Controller
         ], 201);
     }
 
-
     /**
      * Menampilkan file foto wajah pegawai.
      */
@@ -710,11 +709,6 @@ class EmployeeController extends Controller
             return [
                 'total_images' => $totalImages,
                 'is_active' => false,
-            ];
-
-            return [
-                'total_images' => $totalImages,
-                'is_active' => $faceProfile->fresh()->is_active,
             ];
         });
 

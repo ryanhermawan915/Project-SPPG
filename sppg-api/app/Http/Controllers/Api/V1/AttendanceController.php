@@ -3,19 +3,28 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\AttendanceEvent;
 use App\Models\AttendanceRecord;
 use App\Models\WorkSchedule;
 use App\Services\GeofenceService;
 use Illuminate\Http\Request;
+use App\Services\FaceRecognitionService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class AttendanceController extends Controller
 {
     protected GeofenceService $geofenceService;
 
-    public function __construct(GeofenceService $geofenceService)
-    {
+    protected FaceRecognitionService $faceService;
+
+    public function __construct(
+        GeofenceService $geofenceService,
+        FaceRecognitionService $faceService
+    ) {
         $this->geofenceService = $geofenceService;
+        $this->faceService = $faceService;
     }
 
     // Presensi berangkat
@@ -41,6 +50,7 @@ class AttendanceController extends Controller
                 'numeric',
                 'between:-90,90',
             ],
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
             'longitude' => [
                 'required',
                 'numeric',
@@ -117,27 +127,58 @@ class AttendanceController extends Controller
             ? 'late'
             : 'present';
 
-        // 11. Face recognition belum terintegrasi.
-        // Belum menyimpan data presensi yang sah.
-        return response()->json([
-            'message' => 'Pemeriksaan awal check-in berhasil. Verifikasi wajah belum tersedia.',
-            'data' => [
-                'attendance_recorded' => false,
-                'employee_id' => $user->id,
+        // 11. Verifikasi wajah lewat layanan face recognition
+        $face = $this->verifyFace($request, $faceProfile);
+
+        if ($face instanceof JsonResponse) {
+            return $face;
+        }
+
+        // 12. Simpan data presensi dan event check-in
+        $attendance = DB::transaction(function () use (
+            $user,
+            $workSchedule,
+            $existingAttendance,
+            $today,
+            $now,
+            $attendanceStatus,
+            $validated,
+            $face
+        ) {
+            $record = $existingAttendance ?? new AttendanceRecord([
+                'user_id' => $user->id,
                 'attendance_date' => $today,
-                'check_in_time' => $now->format('H:i:s'),
-                'work_schedule' => [
-                    'id' => $workSchedule->id,
-                    'name' => $workSchedule->name,
-                    'start_time' => $workSchedule->start_time,
-                    'end_time' => $workSchedule->end_time,
-                    'late_tolerance_minutes' => $workSchedule->late_tolerance_minutes,
-                ],
-                'attendance_status_preview' => $attendanceStatus,
-                'geofence' => $geofence,
-                'face_verification' => 'not_integrated',
-            ],
-        ], 200);
+            ]);
+
+            $record->work_schedule_id = $workSchedule->id;
+            $record->check_in_time = $now->format('H:i:s');
+            $record->status = $attendanceStatus;
+            $record->save();
+
+            AttendanceEvent::create([
+                'attendance_record_id' => $record->id,
+                'event_type' => 'check_in',
+                'recorded_at' => $now,
+                'latitude' => $validated['latitude'],
+                'longitude' => $validated['longitude'],
+                'verification_method' => 'face_recognition',
+                'verification_status' => 'verified',
+                'notes' => $this->faceNotes($face),
+            ]);
+
+            return $record;
+        });
+
+        return response()->json([
+            'message' => $attendanceStatus === 'late'
+                ? 'Check-in berhasil (terlambat).'
+                : 'Check-in berhasil.',
+            'data' => $this->attendancePayload(
+                $attendance->fresh('workSchedule'),
+                $face,
+                $geofence
+            ),
+        ], 201);
     }
 
     // Presensi pulang
@@ -163,6 +204,7 @@ public function checkOut(Request $request)
             'numeric',
             'between:-90,90',
         ],
+        'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
         'longitude' => [
             'required',
             'numeric',
@@ -234,20 +276,39 @@ public function checkOut(Request $request)
         ? 'before_schedule_end'
         : 'at_or_after_schedule_end';
 
-    // 11. Face recognition belum terintegrasi.
-    // Belum menyimpan data presensi pulang yang sah.
+    // 11. Verifikasi wajah lewat layanan face recognition
+    $face = $this->verifyFace($request, $faceProfile);
+
+    if ($face instanceof JsonResponse) {
+        return $face;
+    }
+
+    // 12. Simpan data check-out dan event
+    DB::transaction(function () use ($attendance, $now, $validated, $face) {
+        $attendance->check_out_time = $now->format('H:i:s');
+        $attendance->save();
+
+        AttendanceEvent::create([
+            'attendance_record_id' => $attendance->id,
+            'event_type' => 'check_out',
+            'recorded_at' => $now,
+            'latitude' => $validated['latitude'],
+            'longitude' => $validated['longitude'],
+            'verification_method' => 'face_recognition',
+            'verification_status' => 'verified',
+            'notes' => $this->faceNotes($face),
+        ]);
+    });
+
     return response()->json([
-        'message' => 'Pemeriksaan awal check-out berhasil. Verifikasi wajah belum tersedia.',
-        'data' => [
-            'attendance_recorded' => false,
-            'employee_id' => $user->id,
-            'attendance_date' => $today,
-            'check_out_time' => $now->format('H:i:s'),
-            'scheduled_end_time' => $workSchedule->end_time,
-            'checkout_timing_preview' => $checkoutTiming,
-            'geofence' => $geofence,
-            'face_verification' => 'not_integrated',
-        ],
+        'message' => $checkoutTiming === 'before_schedule_end'
+            ? 'Check-out berhasil (sebelum jam pulang).'
+            : 'Check-out berhasil.',
+        'data' => $this->attendancePayload(
+            $attendance->fresh('workSchedule'),
+            $face,
+            $geofence
+        ),
     ], 200);
 }
 
@@ -407,5 +468,89 @@ public function today(Request $request)
         'data' => $data,
     ], 200);
 }
+
+    /**
+     * Verifikasi foto presensi lewat layanan face recognition.
+     * Mengembalikan JsonResponse jika gagal, atau array hasil jika lolos.
+     */
+    private function verifyFace(Request $request, $faceProfile): array|JsonResponse
+    {
+        $embeddings = $faceProfile->images()
+            ->whereNotNull('embedding')
+            ->get()
+            ->pluck('embedding')
+            ->filter()
+            ->values()
+            ->all();
+
+        if (empty($embeddings)) {
+            return response()->json([
+                'message' => 'Data wajah belum diproses. Hubungi admin untuk mengunggah ulang foto wajah.',
+            ], 403);
+        }
+
+        $result = $this->faceService->verify($request->file('photo'), $embeddings);
+
+        if (! ($result['face_detected'] ?? false)) {
+            return response()->json([
+                'message' => 'Wajah tidak terdeteksi. Pastikan wajah terlihat jelas dan cahaya cukup.',
+            ], 422);
+        }
+
+        if (($result['faces_count'] ?? 0) > 1) {
+            return response()->json([
+                'message' => 'Terdeteksi lebih dari satu wajah. Pastikan hanya Anda yang terlihat.',
+            ], 422);
+        }
+
+        if (
+            config('services.face.require_liveness')
+            && ($result['liveness_status'] ?? null) !== 'REAL'
+        ) {
+            return response()->json([
+                'message' => 'Verifikasi keaslian wajah gagal. Gunakan wajah asli, bukan foto atau layar.',
+            ], 403);
+        }
+
+        if (! ($result['matched'] ?? false)) {
+            return response()->json([
+                'message' => 'Wajah tidak cocok dengan data yang terdaftar.',
+            ], 403);
+        }
+
+        return $result;
+    }
+
+    private function faceNotes(array $face): string
+    {
+        return sprintf(
+            'Similarity %.4f, liveness %s (%.3f)',
+            (float) ($face['similarity'] ?? 0),
+            $face['liveness_status'] ?? '-',
+            (float) ($face['liveness_score'] ?? 0)
+        );
+    }
+
+    private function attendancePayload(
+        AttendanceRecord $record,
+        array $face,
+        array $geofence
+    ): array {
+        return [
+            'id' => $record->id,
+            'attendance_date' => $record->attendance_date->format('Y-m-d'),
+            'check_in_time' => $record->check_in_time,
+            'check_out_time' => $record->check_out_time,
+            'status' => $record->status,
+            'notes' => $record->notes,
+            'face_verification' => [
+                'matched' => true,
+                'similarity' => round((float) ($face['similarity'] ?? 0), 4),
+                'liveness_status' => $face['liveness_status'] ?? null,
+                'liveness_score' => round((float) ($face['liveness_score'] ?? 0), 4),
+            ],
+            'geofence' => $geofence,
+        ];
+    }
 
 }

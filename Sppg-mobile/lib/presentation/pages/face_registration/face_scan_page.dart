@@ -1,7 +1,9 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/services/face_detection_service.dart';
+import '../../../core/services/camera_helper.dart';
+import '../../../core/services/api_client.dart';
+import '../../../data/repositories/face_repository.dart';
 import '../../routes/app_router.dart';
 
 class FaceScanPage extends StatefulWidget {
@@ -13,8 +15,9 @@ class FaceScanPage extends StatefulWidget {
 
 class _FaceScanPageState extends State<FaceScanPage> {
   CameraController? _cameraController;
-  final FaceDetectionService _faceService = FaceDetectionService();
   bool _isCameraInitialized = false;
+  bool _isOpeningCamera = false;
+  String? _cameraError;
   bool _isScanning = false;
   bool _isScanned = false;
   String? _message;
@@ -26,27 +29,30 @@ class _FaceScanPageState extends State<FaceScanPage> {
   }
 
   Future<void> _initCamera() async {
+    if (_isOpeningCamera) return;
+    _isOpeningCamera = true;
+    if (mounted) setState(() => _cameraError = null);
+
     try {
-      final cameras = await availableCameras();
-      final front = cameras.firstWhere(
-        (c) => c.lensDirection == CameraLensDirection.front,
-        orElse: () => cameras.first,
-      );
-      final controller = CameraController(
-        front,
-        ResolutionPreset.medium,
-        enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.nv21,
-      );
-      await controller.initialize();
-      if (!mounted) return;
+      final controller = await CameraHelper.open();
+      if (!mounted) {
+        // Halaman sudah ditutup: lepas kamera supaya tidak terkunci.
+        await CameraHelper.release(controller);
+        return;
+      }
       setState(() {
         _cameraController = controller;
         _isCameraInitialized = true;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _message = 'Gagal init kamera: $e');
+      setState(() {
+        _cameraController = null;
+        _isCameraInitialized = false;
+        _cameraError = CameraHelper.friendlyMessage(e);
+      });
+    } finally {
+      _isOpeningCamera = false;
     }
   }
 
@@ -58,19 +64,23 @@ class _FaceScanPageState extends State<FaceScanPage> {
     });
     try {
       final photo = await _cameraController!.takePicture();
-      final faces = await _faceService.detectFacesFromFile(photo.path);
+      // Wajah diperiksa oleh server, bukan di perangkat
+      final result = await FaceRepository.check(photo.path);
       if (!mounted) return;
-      if (faces.isEmpty) {
+      if (!result.faceDetected) {
         setState(() {
           _message = 'Wajah tidak terdeteksi. Coba lagi.';
         });
-      } else if (faces.length > 1) {
+      } else if (result.facesCount > 1) {
         setState(() {
           _message = 'Terdeteksi lebih dari 1 wajah. Pastikan hanya Anda.';
         });
       } else {
         setState(() => _isScanned = true);
       }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _message = e.message);
     } catch (e) {
       if (!mounted) return;
       setState(() => _message = 'Gagal scan: $e');
@@ -82,7 +92,7 @@ class _FaceScanPageState extends State<FaceScanPage> {
   void _finish() {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Registrasi wajah berhasil!'),
+        content: Text('Wajah terdeteksi dengan baik.'),
         backgroundColor: AppColors.success,
       ),
     );
@@ -96,7 +106,6 @@ class _FaceScanPageState extends State<FaceScanPage> {
   @override
   void dispose() {
     _cameraController?.dispose();
-    _faceService.dispose();
     super.dispose();
   }
 
@@ -168,9 +177,44 @@ class _FaceScanPageState extends State<FaceScanPage> {
                                 ),
                             ],
                           )
-                        : const Center(
-                            child: CircularProgressIndicator(color: Colors.white),
-                          ),
+                        : _cameraError != null
+                            ? Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.videocam_off,
+                                        color: Colors.white70, size: 40),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      _cameraError!,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    OutlinedButton.icon(
+                                      onPressed: _initCamera,
+                                      icon: const Icon(Icons.refresh,
+                                          color: Colors.white),
+                                      label: const Text(
+                                        'Coba Lagi',
+                                        style: TextStyle(color: Colors.white),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        side: const BorderSide(
+                                            color: Colors.white54),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : const Center(
+                                child: CircularProgressIndicator(
+                                    color: Colors.white),
+                              ),
                   ),
                 ),
               ),

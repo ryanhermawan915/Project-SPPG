@@ -30,4 +30,10 @@ class ApiConstants {
 
   // J. Dashboard
   static const String dashboard = '/dashboard';
+
+  // K. Cek wajah (diproses server)
+  static const String faceCheck = '/face/check';
+
+  // L. Lokasi sekolah (titik dan radius area presensi dari server)
+  static const String schoolLocation = '/school-location';
 }

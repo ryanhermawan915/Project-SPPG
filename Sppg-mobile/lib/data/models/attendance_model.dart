@@ -60,7 +60,7 @@ class AttendanceModel {
 
   /// Hasil GET /attendance/history, /attendance/today, check-in, check-out.
   factory AttendanceModel.fromJson(Map<String, dynamic> json) {
-    final tanggal = parseDateTime(pick(json, ['date', 'tanggal'])) ??
+    final tanggal = parseDateTime(pick(json, ['attendance_date', 'date', 'tanggal'])) ??
         parseDateTime(pick(json, ['check_in', 'check_in_at'])) ??
         DateTime.now();
     return AttendanceModel(
@@ -68,11 +68,11 @@ class AttendanceModel {
       nip: pickString(json, ['nip']),
       tanggal: tanggal,
       jamMasuk: parseDateTime(
-        pick(json, ['check_in', 'check_in_at', 'jam_masuk']),
+        pick(json, ['check_in_time', 'check_in', 'check_in_at', 'jam_masuk']),
         baseDate: tanggal,
       ),
       jamPulang: parseDateTime(
-        pick(json, ['check_out', 'check_out_at', 'jam_pulang']),
+        pick(json, ['check_out_time', 'check_out', 'check_out_at', 'jam_pulang']),
         baseDate: tanggal,
       ),
       status: _statusFrom(pickString(json, ['status'])),

@@ -4,11 +4,11 @@ import api from './api';
 const unwrap = (res) => res.data?.data ?? res.data;
 
 /* ------------------------------------------------------------------ *
- * Generate password sementara di frontend (Opsi B).
- * Jika backend sudah mengembalikan `temporary_password`, nilai dari
- * backend yang dipakai (lihat create() di bawah) — jadi aman untuk
- * kedua pendekatan.
- * ------------------------------------------------------------------ */
+- Generate password sementara di frontend (Opsi B).
+- Jika backend sudah mengembalikan `temporary_password`, nilai dari
+- backend yang dipakai (lihat create() di bawah) — jadi aman untuk
+- kedua pendekatan.
+- ------------------------------------------------------------------ */
 const generateTempPassword = (length = 10) => {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
   let pwd = '';
@@ -22,13 +22,13 @@ export const employeeService = {
   list: (params) => api.get('/admin/employees', { params }).then(unwrap),
 
   /**
-   * Buat akun pegawai.
+- Buat akun pegawai.
    *
-   * - Jika backend generate password → response berisi `temporary_password`.
-   * - Jika tidak → frontend generate & kirim via field `password` +
-   *   `password_confirmation`, lalu sertakan `temporary_password` di hasil.
+- - Jika backend generate password → response berisi `temporary_password`.
+- - Jika tidak → frontend generate & kirim via field `password` +
+-   `password_confirmation`, lalu sertakan `temporary_password` di hasil.
    *
-   * Return: { ...dataDariBackend, temporary_password }
+- Return: { ...dataDariBackend, temporary_password }
    */
   create: async (payload) => {
     const tempPassword = generateTempPassword();
@@ -54,6 +54,19 @@ export const employeeService = {
 
   // ---------------- Face images ----------------
   /**
+   * Upload satu foto wajah (kompatibilitas versi sebelumnya).
+   */
+  uploadFaceImage: (id, file, label) => {
+    const fd = new FormData();
+    fd.append('images[]', file);
+    fd.append('angles[]', label || 'other');
+
+    return api
+      .post(`/admin/employees/${id}/face-images`, fd)
+      .then(unwrap);
+  },
+
+  /**
    * Upload enam foto wajah sekaligus.
    * @param {string|number} id ID pegawai
    * @param {Object} photos Objek foto dari FaceRegistration
@@ -77,7 +90,8 @@ export const employeeService = {
       .post(`/admin/employees/${id}/face-images`, fd)
       .then(unwrap);
   },
-    /**
+
+  /**
    * Mengambil file foto wajah yang sudah tersimpan.
    */
   getFaceImage: (employeeId, imageId) =>
