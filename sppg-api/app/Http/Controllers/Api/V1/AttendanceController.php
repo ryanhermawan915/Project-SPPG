@@ -470,55 +470,32 @@ public function today(Request $request)
 }
 
     /**
-     * Verifikasi foto presensi lewat layanan face recognition.
+     * Verifikasi foto presensi lewat API SPPG Face Recognition (/api/verify).
+     * Liveness dan kecocokan wajah diputuskan oleh API itu.
      * Mengembalikan JsonResponse jika gagal, atau array hasil jika lolos.
      */
     private function verifyFace(Request $request, $faceProfile): array|JsonResponse
     {
-        $embeddings = $faceProfile->images()
-            ->whereNotNull('embedding')
-            ->get()
-            ->pluck('embedding')
-            ->filter()
-            ->values()
-            ->all();
+        $reference = $this->faceService->referenceEmbedding($faceProfile);
 
-        if (empty($embeddings)) {
+        if ($reference === null) {
             return response()->json([
-                'message' => 'Data wajah belum diproses. Hubungi admin untuk mengunggah ulang foto wajah.',
+                'message' => 'Data referensi wajah tidak ditemukan. Hubungi admin untuk mendaftarkan ulang wajah.',
             ], 403);
         }
 
-        $result = $this->faceService->verify($request->file('photo'), $embeddings);
+        $result = $this->faceService->verify($request->file('photo'), $reference);
 
-        if (! ($result['face_detected'] ?? false)) {
-            return response()->json([
-                'message' => 'Wajah tidak terdeteksi. Pastikan wajah terlihat jelas dan cahaya cukup.',
-            ], 422);
+        if (($result['matched'] ?? false) === true) {
+            return $result;
         }
 
-        if (($result['faces_count'] ?? 0) > 1) {
-            return response()->json([
-                'message' => 'Terdeteksi lebih dari satu wajah. Pastikan hanya Anda yang terlihat.',
-            ], 422);
-        }
+        $reason = $result['reason'] ?? 'unknown';
+        $status = in_array($reason, ['spoof_detected', 'identity_mismatch'], true) ? 403 : 422;
 
-        if (
-            config('services.face.require_liveness')
-            && ($result['liveness_status'] ?? null) !== 'REAL'
-        ) {
-            return response()->json([
-                'message' => 'Verifikasi keaslian wajah gagal. Gunakan wajah asli, bukan foto atau layar.',
-            ], 403);
-        }
-
-        if (! ($result['matched'] ?? false)) {
-            return response()->json([
-                'message' => 'Wajah tidak cocok dengan data yang terdaftar.',
-            ], 403);
-        }
-
-        return $result;
+        return response()->json([
+            'message' => $result['message'] ?? 'Verifikasi wajah gagal.',
+        ], $status);
     }
 
     private function faceNotes(array $face): string

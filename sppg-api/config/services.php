@@ -35,14 +35,6 @@ return [
         ],
     ],
 
-    'face' => [
-        'url' => env('FACE_API_URL', 'http://127.0.0.1:8001'),
-        'key' => env('FACE_API_KEY'),
-        'threshold' => (float) env('FACE_MATCH_THRESHOLD', 0.80),
-        'require_liveness' => (bool) env('FACE_REQUIRE_LIVENESS', true),
-        'timeout' => (int) env('FACE_API_TIMEOUT', 60),
-    ],
-
     'face_recognition' => [
         'url' => env('FACE_API_URL', 'http://127.0.0.1:5000'),
         'api_key' => env('FACE_API_KEY'),
