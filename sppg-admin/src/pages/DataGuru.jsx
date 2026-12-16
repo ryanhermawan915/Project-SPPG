@@ -1,13 +1,15 @@
 
 import { useMemo, useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+
 import {
   Search,
   Plus,
   Pencil,
   CheckCircle2,
   PowerOff,
-  Power
+  Power,
+  Trash2,
 } from 'lucide-react';
 
 import Card from '../components/Card';
@@ -19,32 +21,56 @@ import { employeeService } from '../services/employeeService';
 export default function DataGuru() {
   const [guru, setGuru] = useState([]);
 
-  // Mengubah bentuk data API menjadi bentuk yang dipakai tabel
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  const [search, setSearch] = useState('');
+  const [toast, setToast] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const [processing, setProcessing] = useState(false);
+
+  // Mengubah bentuk data API menjadi bentuk tabel
   const normalize = (e) => ({
     id: e.id,
     nama: e.name ?? '',
     nip: e.employee_number ?? '-',
     jabatan: e.position ?? '-',
     email: e.email ?? '',
-    status: e.account_status === 'active' ? 'aktif' : 'nonaktif',
+    status:
+      e.account_status === 'active'
+        ? 'aktif'
+        : 'nonaktif',
   });
 
+  // Mengambil data pegawai dari API
   useEffect(() => {
     employeeService.list()
       .then((data) => {
-        const list = Array.isArray(data) ? data : data?.items ?? [];
+        const list = Array.isArray(data)
+          ? data
+          : data?.items ?? [];
+
         setGuru(list.map(normalize));
       })
-      .catch(console.error);
+      .catch((err) => {
+        console.error('Gagal mengambil data pegawai:', err);
+
+        setToast(
+          err.response?.data?.message ||
+          'Gagal mengambil data pegawai.'
+        );
+      });
   }, []);
 
-  const navigate = useNavigate();
-  const [search, setSearch] = useState('');
-  const [searchParams] = useSearchParams();
+  // Filter status
   const statusFromUrl = searchParams.get('status');
 
-  // Filter tanpa Pending
-  const VALID_FILTERS = ['semua', 'aktif', 'nonaktif'];
+  const VALID_FILTERS = [
+    'semua',
+    'aktif',
+    'nonaktif',
+  ];
+
   const initialFilter = VALID_FILTERS.includes(statusFromUrl)
     ? statusFromUrl
     : 'semua';
@@ -57,9 +83,7 @@ export default function DataGuru() {
     }
   }, [statusFromUrl]);
 
-  const [toast, setToast] = useState(null);
-  const [confirm, setConfirm] = useState(null);
-
+  // Pencarian dan filter
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
 
@@ -69,55 +93,129 @@ export default function DataGuru() {
         String(g.nip).toLowerCase().includes(q) ||
         g.email.toLowerCase().includes(q);
 
-      const matchFilter = filter === 'semua' || g.status === filter;
+      const matchFilter =
+        filter === 'semua' || g.status === filter;
 
       return matchSearch && matchFilter;
     });
   }, [guru, search, filter]);
 
-  const askConfirm = (type, data) => setConfirm({ type, data });
-  const closeConfirm = () => setConfirm(null);
+  // Membuka modal konfirmasi
+  const askConfirm = (type, data) => {
+    setConfirm({ type, data });
+  };
 
+  // Menutup modal
+  const closeConfirm = () => {
+    if (processing) return;
+    setConfirm(null);
+  };
+
+  // Menampilkan notifikasi
+  const showToast = (message, success = true) => {
+    setToast({
+      message,
+      success,
+    });
+
+    setTimeout(() => {
+      setToast(null);
+    }, 2500);
+  };
+
+  // Proses konfirmasi aktif/nonaktif/hapus
   const handleConfirm = async () => {
-    if (!confirm) return;
+    if (!confirm || processing) return;
 
     const { type, data } = confirm;
 
-    if (type === 'toggle') {
-      try {
+    setProcessing(true);
+
+    try {
+      // AKTIFKAN / NONAKTIFKAN
+      if (type === 'toggle') {
         if (data.status === 'aktif') {
           await employeeService.deactivate(data.id);
         } else {
           await employeeService.activate(data.id);
         }
 
-        const next = data.status === 'aktif' ? 'nonaktif' : 'aktif';
+        const next =
+          data.status === 'aktif'
+            ? 'nonaktif'
+            : 'aktif';
 
         setGuru((prev) =>
           prev.map((g) =>
-            g.id === data.id ? { ...g, status: next } : g
+            g.id === data.id
+              ? { ...g, status: next }
+              : g
           )
         );
 
-        setToast(`${data.nama} → ${next}.`);
-      } catch (err) {
-        setToast(
-          err.response?.data?.message || 'Gagal mengubah status akun.'
+        showToast(
+          `${data.nama} berhasil diubah menjadi ${next}.`
         );
       }
-    }
 
-    setConfirm(null);
-    setTimeout(() => setToast(null), 2200);
+      // HAPUS DATA PEGAWAI
+      else if (type === 'delete') {
+        await employeeService.remove(data.id);
+
+        // Hapus data dari tabel tanpa reload halaman
+        setGuru((prev) =>
+          prev.filter((g) => g.id !== data.id)
+        );
+
+        showToast(
+          `Data ${data.nama} berhasil dihapus.`
+        );
+      }
+
+      setConfirm(null);
+
+    } catch (err) {
+      console.error('Gagal memproses data pegawai:', err);
+
+      const message =
+        err.response?.data?.message ||
+        'Terjadi kesalahan. Silakan coba kembali.';
+
+      showToast(message, false);
+
+      setConfirm(null);
+
+    } finally {
+      setProcessing(false);
+    }
   };
+
+  // Judul modal
+  const confirmTitle =
+    confirm?.type === 'delete'
+      ? 'Hapus data pegawai?'
+      : confirm?.data?.status === 'aktif'
+        ? 'Nonaktifkan akun?'
+        : 'Aktifkan akun?';
+
+  // Pesan modal
+  const confirmMessage =
+    confirm?.type === 'delete'
+      ? `Apakah kamu yakin ingin menghapus data ${confirm?.data?.nama}? Tindakan ini tidak dapat dibatalkan.`
+      : `Akun ${confirm?.data?.nama} akan ${
+          confirm?.data?.status === 'aktif'
+            ? 'dinonaktifkan'
+            : 'diaktifkan'
+        }.`;
 
   return (
     <div className="space-y-4">
 
-      {/* Toolbar */}
+      {/* TOOLBAR */}
       <Card className="!p-4">
         <div className="flex flex-col lg:flex-row lg:items-center gap-3">
 
+          {/* PENCARIAN */}
           <div className="relative flex-1">
             <Search
               size={18}
@@ -127,12 +225,14 @@ export default function DataGuru() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama, NIP, atau email…"
+              placeholder="Cari nama, NIP, atau email..."
               className="w-full h-10 pl-10 pr-3 rounded-lg border border-gray-300 bg-white text-sm outline-none focus:border-navy-500 focus:ring-2 focus:ring-navy-100"
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+
+            {/* FILTER */}
             {['semua', 'aktif', 'nonaktif'].map((f) => (
               <button
                 key={f}
@@ -147,27 +247,38 @@ export default function DataGuru() {
               </button>
             ))}
 
+            {/* TAMBAH PEGAWAI */}
             <Button
               className="!w-auto !h-10"
               onClick={() => navigate('/tambah-guru')}
             >
-              <Plus size={16} /> Tambah
+              <Plus size={16} />
+              Tambah
             </Button>
+
           </div>
         </div>
       </Card>
 
-      {/* Toast */}
+      {/* TOAST */}
       {toast && (
-        <div className="p-3 rounded-xl bg-green-50 border border-green-200 text-sm text-green-700 flex items-center gap-2">
-          <CheckCircle2 size={18} /> {toast}
+        <div
+          className={`p-3 rounded-xl border text-sm flex items-center gap-2 ${
+            toast.success
+              ? 'bg-green-50 border-green-200 text-green-700'
+              : 'bg-red-50 border-red-200 text-red-700'
+          }`}
+        >
+          <CheckCircle2 size={18} />
+          {toast.message}
         </div>
       )}
 
-      {/* Tabel */}
+      {/* TABEL DATA PEGAWAI */}
       <Card className="!p-0 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="table-base">
+
             <thead>
               <tr>
                 <th>Nama</th>
@@ -182,15 +293,21 @@ export default function DataGuru() {
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-10 text-gray-500">
+                  <td
+                    colSpan={6}
+                    className="text-center py-10 text-gray-500"
+                  >
                     Tidak ada pegawai yang cocok.
                   </td>
                 </tr>
               ) : (
                 filtered.map((g) => (
                   <tr key={g.id}>
+
+                    {/* NAMA */}
                     <td>
                       <div className="flex items-center gap-2">
+
                         <div className="w-8 h-8 rounded-full bg-navy-100 text-navy-700 flex items-center justify-center font-bold text-xs shrink-0">
                           {(g.nama || '?')[0]}
                         </div>
@@ -198,28 +315,50 @@ export default function DataGuru() {
                         <span className="font-semibold text-gray-900">
                           {g.nama}
                         </span>
+
                       </div>
                     </td>
 
-                    <td className="text-gray-600">{g.nip}</td>
-                    <td className="text-gray-600">{g.jabatan}</td>
-                    <td className="text-gray-600">{g.email}</td>
+                    {/* NIP */}
+                    <td className="text-gray-600">
+                      {g.nip}
+                    </td>
+
+                    {/* JABATAN */}
+                    <td className="text-gray-600">
+                      {g.jabatan}
+                    </td>
+
+                    {/* EMAIL */}
+                    <td className="text-gray-600">
+                      {g.email}
+                    </td>
+
+                    {/* STATUS */}
                     <td>
                       <Badge status={g.status} />
                     </td>
 
+                    {/* AKSI */}
                     <td>
                       <div className="flex items-center justify-end gap-2">
 
+                        {/* EDIT */}
                         <button
-                          onClick={() => navigate(`/edit-guru/${g.id}`)}
+                          onClick={() =>
+                            navigate(`/edit-guru/${g.id}`)
+                          }
                           className="h-8 px-3 rounded-lg border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50 flex items-center gap-1"
                         >
-                          <Pencil size={14} /> Edit
+                          <Pencil size={14} />
+                          Edit
                         </button>
 
+                        {/* AKTIF / NONAKTIF */}
                         <button
-                          onClick={() => askConfirm('toggle', g)}
+                          onClick={() =>
+                            askConfirm('toggle', g)
+                          }
                           className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1 ${
                             g.status === 'aktif'
                               ? 'bg-red-50 text-red-700 hover:bg-red-100'
@@ -228,42 +367,53 @@ export default function DataGuru() {
                         >
                           {g.status === 'aktif' ? (
                             <>
-                              <PowerOff size={14} /> Nonaktifkan
+                              <PowerOff size={14} />
+                              Nonaktifkan
                             </>
                           ) : (
                             <>
-                              <Power size={14} /> Aktifkan
+                              <Power size={14} />
+                              Aktifkan
                             </>
                           )}
                         </button>
 
+                        {/* HAPUS */}
+                        <button
+                          onClick={() =>
+                            askConfirm('delete', g)
+                          }
+                          className="h-8 px-3 rounded-lg bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100 flex items-center gap-1"
+                        >
+                          <Trash2 size={14} />
+                          Hapus
+                        </button>
+
                       </div>
                     </td>
+
                   </tr>
                 ))
               )}
             </tbody>
+
           </table>
         </div>
       </Card>
 
-      {/* Modal Konfirmasi */}
+      {/* MODAL KONFIRMASI */}
       <Modal
         open={!!confirm}
-        title={
-          confirm?.data?.status === 'aktif'
-            ? 'Nonaktifkan akun?'
-            : 'Aktifkan akun?'
-        }
-        message={
-          `Akun ${confirm?.data?.nama} akan ${
-            confirm?.data?.status === 'aktif'
-              ? 'dinonaktifkan'
-              : 'diaktifkan'
-          }.`
-        }
+        title={confirmTitle}
+        message={confirmMessage}
         variant="danger"
-        confirmText="Ya, lanjutkan"
+        confirmText={
+          processing
+            ? 'Memproses...'
+            : confirm?.type === 'delete'
+              ? 'Ya, Hapus'
+              : 'Ya, lanjutkan'
+        }
         onCancel={closeConfirm}
         onConfirm={handleConfirm}
       />

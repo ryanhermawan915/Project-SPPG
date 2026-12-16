@@ -293,6 +293,96 @@ class EmployeeController extends Controller
     }
 
     /**
+     * Menghapus data pegawai.
+     */
+    public function destroy(Request $request, int $userId): JsonResponse
+    {
+        // Pastikan hanya admin yang dapat menghapus pegawai.
+        if ($request->user()->role !== 'admin') {
+            return response()->json([
+                'message' => 'Akses ditolak. Hanya admin yang diizinkan.',
+            ], 403);
+        }
+
+        // Cari pegawai berdasarkan ID.
+        $employee = User::where('role', 'employee')
+            ->with([
+                'employeeProfile',
+                'faceProfile.images',
+            ])
+            ->find($userId);
+
+        if (! $employee) {
+            return response()->json([
+                'message' => 'Data pegawai tidak ditemukan.',
+            ], 404);
+        }
+
+        // Kumpulkan lokasi file wajah untuk dibersihkan setelah transaksi.
+        $faceProfile = $employee->faceProfile;
+
+        $filePaths = [];
+
+        if ($faceProfile) {
+            $filePaths = array_filter([
+                ...$faceProfile->images
+                    ->pluck('image_path')
+                    ->all(),
+                $faceProfile->reference_path,
+            ]);
+        }
+
+        try {
+            DB::transaction(function () use ($employee, $faceProfile) {
+
+                // Hapus data foto wajah.
+                if ($faceProfile) {
+                    $faceProfile->images()->delete();
+                    $faceProfile->delete();
+                }
+
+                // Hapus profil pegawai.
+                $employee->employeeProfile()->delete();
+
+                // Cabut seluruh token login pegawai.
+                $employee->tokens()->delete();
+
+                // Hapus akun pegawai.
+                $employee->delete();
+            });
+
+        } catch (\Illuminate\Database\QueryException $exception) {
+
+            Log::warning('Penghapusan pegawai gagal karena relasi database.', [
+                'employee_id' => $userId,
+            ]);
+
+            return response()->json([
+                'message' => 'Data pegawai tidak dapat dihapus karena masih memiliki data terkait. Periksa relasi database terlebih dahulu.',
+            ], 409);
+        }
+
+        // Hapus file foto dan embedding setelah transaksi berhasil.
+        foreach ($filePaths as $path) {
+            if (Storage::disk('private')->exists($path)) {
+                if (! Storage::disk('private')->delete($path)) {
+                    Log::warning('Gagal membersihkan file wajah pegawai.', [
+                        'employee_id' => $userId,
+                        'path' => $path,
+                    ]);
+                }
+            }
+        }
+
+        return response()->json([
+            'message' => 'Data pegawai berhasil dihapus.',
+            'data' => [
+                'id' => $userId,
+            ],
+        ]);
+    }
+
+    /**
      * Mengunggah foto referensi wajah pegawai.
      */
     public function uploadFaceImages(Request $request, int $userId): JsonResponse

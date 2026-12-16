@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Http\Request;
@@ -18,90 +19,260 @@ use App\Http\Controllers\Api\V1\Admin\LeaveRequestController as AdminLeaveReques
 use App\Http\Controllers\Api\V1\Admin\AttendanceController as AdminAttendanceController;
 use App\Http\Controllers\Api\V1\Admin\DashboardController as AdminDashboardController;
 
+
+// =====================================================
 // AUTHENTICATION
+// =====================================================
+
 Route::prefix('v1/auth')->group(function () {
-    // Route::post('/register', [AuthController::class, 'register']);
+
+    // Login
     Route::post('/login', [AuthController::class, 'login']);
 
     Route::middleware('auth:sanctum')->group(function () {
+
         Route::get('/me', [AuthController::class, 'me']);
-        Route::post('/change-password', [AuthController::class, 'changePassword']);
-        Route::post('/logout', [AuthController::class, 'logout']);
-        Route::post('/logout-all', [AuthController::class, 'logoutAll']);
+
+        Route::post('/change-password', [
+            AuthController::class,
+            'changePassword'
+        ]);
+
+        Route::post('/logout', [
+            AuthController::class,
+            'logout'
+        ]);
+
+        Route::post('/logout-all', [
+            AuthController::class,
+            'logoutAll'
+        ]);
+
     });
 });
 
 
+// =====================================================
 // ADMIN
+// =====================================================
+
 Route::prefix('v1/admin')
     ->middleware(['auth:sanctum', 'password.changed'])
     ->group(function () {
-        
-        // Admin dashboard
-        Route::get('/dashboard', [AdminDashboardController::class, 'index']);
+
+        // -------------------------------------------------
+        // ADMIN DASHBOARD
+        // -------------------------------------------------
+
+        Route::get('/dashboard', [
+            AdminDashboardController::class,
+            'index'
+        ]);
 
         Route::get('/dashboard/monthly-attendance', [
             AdminDashboardController::class,
             'monthlyAttendance'
         ]);
 
-        // Employee management
-        Route::post('/employees', [EmployeeController::class, 'store']);
 
-        Route::get('/employees', [EmployeeController::class, 'index']);
-        Route::get('/employees/{userId}', [EmployeeController::class, 'show']);
-        Route::put('/employees/{userId}', [EmployeeController::class, 'update']);
-        Route::patch('/employees/{userId}/deactivate', [EmployeeController::class, 'deactivate']);
-        Route::patch('/employees/{userId}/activate', [EmployeeController::class, 'activate']);
+        // -------------------------------------------------
+        // EMPLOYEE MANAGEMENT
+        // -------------------------------------------------
 
-        // Work schedules
-        Route::get('/work-schedules', [WorkScheduleController::class, 'index']);
-        Route::post('/work-schedules', [WorkScheduleController::class, 'store']);
-        Route::get('/work-schedules/{id}', [WorkScheduleController::class, 'show']);
-        Route::put('/work-schedules/{id}', [WorkScheduleController::class, 'update']);
-        Route::patch('/work-schedules/{id}/activate', [WorkScheduleController::class, 'activate']);
-        Route::patch('/work-schedules/{id}/deactivate', [WorkScheduleController::class, 'deactivate']);
+        Route::post('/employees', [
+            EmployeeController::class,
+            'store'
+        ]);
 
-        // Academic periods
-        Route::get('/academic-periods', [AcademicPeriodController::class, 'index']);
-        Route::post('/academic-periods', [AcademicPeriodController::class, 'store']);
-        Route::get('/academic-periods/{id}', [AcademicPeriodController::class, 'show']);
-        Route::put('/academic-periods/{id}', [AcademicPeriodController::class, 'update']);
-        Route::patch('/academic-periods/{id}/activate', [AcademicPeriodController::class, 'activate']);
-        Route::patch('/academic-periods/{id}/deactivate', [AcademicPeriodController::class, 'deactivate']);
+        Route::get('/employees', [
+            EmployeeController::class,
+            'index'
+        ]);
 
-        // School location
-        Route::get('/school-location', [SchoolLocationController::class, 'show']);
-        Route::put('/school-location', [SchoolLocationController::class, 'update']);
+        Route::get('/employees/{userId}', [
+            EmployeeController::class,
+            'show'
+        ]);
 
-        // Admin leave requests
+        Route::put('/employees/{userId}', [
+            EmployeeController::class,
+            'update'
+        ]);
+
+        Route::patch('/employees/{userId}/deactivate', [
+            EmployeeController::class,
+            'deactivate'
+        ]);
+
+        Route::patch('/employees/{userId}/activate', [
+            EmployeeController::class,
+            'activate'
+        ]);
+
+        // HAPUS DATA PEGAWAI
+        Route::delete('/employees/{userId}', [
+            EmployeeController::class,
+            'destroy'
+        ]);
+
+
+        // -------------------------------------------------
+        // WORK SCHEDULES
+        // -------------------------------------------------
+
+        Route::get('/work-schedules', [
+            WorkScheduleController::class,
+            'index'
+        ]);
+
+        Route::post('/work-schedules', [
+            WorkScheduleController::class,
+            'store'
+        ]);
+
+        Route::get('/work-schedules/{id}', [
+            WorkScheduleController::class,
+            'show'
+        ]);
+
+        Route::put('/work-schedules/{id}', [
+            WorkScheduleController::class,
+            'update'
+        ]);
+
+        Route::patch('/work-schedules/{id}/activate', [
+            WorkScheduleController::class,
+            'activate'
+        ]);
+
+        Route::patch('/work-schedules/{id}/deactivate', [
+            WorkScheduleController::class,
+            'deactivate'
+        ]);
+
+
+        // -------------------------------------------------
+        // ACADEMIC PERIODS
+        // -------------------------------------------------
+
+        Route::get('/academic-periods', [
+            AcademicPeriodController::class,
+            'index'
+        ]);
+
+        Route::post('/academic-periods', [
+            AcademicPeriodController::class,
+            'store'
+        ]);
+
+        Route::get('/academic-periods/{id}', [
+            AcademicPeriodController::class,
+            'show'
+        ]);
+
+        Route::put('/academic-periods/{id}', [
+            AcademicPeriodController::class,
+            'update'
+        ]);
+
+        Route::patch('/academic-periods/{id}/activate', [
+            AcademicPeriodController::class,
+            'activate'
+        ]);
+
+        Route::patch('/academic-periods/{id}/deactivate', [
+            AcademicPeriodController::class,
+            'deactivate'
+        ]);
+
+
+        // -------------------------------------------------
+        // SCHOOL LOCATION
+        // -------------------------------------------------
+
+        Route::get('/school-location', [
+            SchoolLocationController::class,
+            'show'
+        ]);
+
+        Route::put('/school-location', [
+            SchoolLocationController::class,
+            'update'
+        ]);
+
+
+        // -------------------------------------------------
+        // ADMIN LEAVE REQUESTS
+        // -------------------------------------------------
+
         Route::prefix('leave-requests')->group(function () {
-            Route::get('/', [AdminLeaveRequestController::class, 'index']);
-            Route::get('/{id}', [AdminLeaveRequestController::class, 'show']);
-            Route::patch('/{id}/approve', [AdminLeaveRequestController::class, 'approve']);
-            Route::patch('/{id}/reject', [AdminLeaveRequestController::class, 'reject']);
-            Route::get(
-                '/{id}/attachment',
-                [AdminLeaveRequestController::class, 'downloadAttachment']
-            );
+
+            Route::get('/', [
+                AdminLeaveRequestController::class,
+                'index'
+            ]);
+
+            Route::get('/{id}', [
+                AdminLeaveRequestController::class,
+                'show'
+            ]);
+
+            Route::patch('/{id}/approve', [
+                AdminLeaveRequestController::class,
+                'approve'
+            ]);
+
+            Route::patch('/{id}/reject', [
+                AdminLeaveRequestController::class,
+                'reject'
+            ]);
+
+            Route::get('/{id}/attachment', [
+                AdminLeaveRequestController::class,
+                'downloadAttachment'
+            ]);
+
         });
 
-        // Admin attendance
+
+        // -------------------------------------------------
+        // ADMIN ATTENDANCE
+        // -------------------------------------------------
+
         Route::prefix('attendances')->group(function () {
-            Route::get('/', [AdminAttendanceController::class, 'index']);
-            Route::get('/{id}', [AdminAttendanceController::class, 'show']);
-            Route::patch('/{id}/status', [AdminAttendanceController::class, 'updateStatus']);
+
+            Route::get('/', [
+                AdminAttendanceController::class,
+                'index'
+            ]);
+
+            Route::get('/{id}', [
+                AdminAttendanceController::class,
+                'show'
+            ]);
+
+            Route::patch('/{id}/status', [
+                AdminAttendanceController::class,
+                'updateStatus'
+            ]);
+
         });
 
-        // Employee face images
+
+        // -------------------------------------------------
+        // EMPLOYEE FACE IMAGES
+        // -------------------------------------------------
+
         Route::post(
-            '/employees/{userId}/face-images', 
+            '/employees/{userId}/face-images',
             [EmployeeController::class, 'uploadFaceImages']
-            );
+        );
+
         Route::get(
             '/employees/{userId}/face-images/{imageId}',
             [EmployeeController::class, 'showFaceImage']
         );
+
         Route::delete(
             '/employees/{userId}/face-images/{imageId}',
             [EmployeeController::class, 'deleteFaceImage']
@@ -110,54 +281,112 @@ Route::prefix('v1/admin')
     });
 
 
+// =====================================================
 // ATTENDANCE (EMPLOYEE)
+// =====================================================
+
 Route::prefix('v1/attendance')
     ->middleware(['auth:sanctum', 'password.changed'])
     ->group(function () {
 
-        Route::post('/check-in', [AttendanceController::class, 'checkIn']);
-        Route::post('/check-out', [AttendanceController::class, 'checkOut']);
-        Route::get('/today', [AttendanceController::class, 'today']);
-        Route::get('/history', [AttendanceController::class, 'history']);
+        Route::post('/check-in', [
+            AttendanceController::class,
+            'checkIn'
+        ]);
+
+        Route::post('/check-out', [
+            AttendanceController::class,
+            'checkOut'
+        ]);
+
+        Route::get('/today', [
+            AttendanceController::class,
+            'today'
+        ]);
+
+        Route::get('/history', [
+            AttendanceController::class,
+            'history'
+        ]);
 
     });
 
 
+// =====================================================
 // LEAVE REQUESTS (EMPLOYEE)
+// =====================================================
+
 Route::prefix('v1/leave-requests')
     ->middleware(['auth:sanctum', 'password.changed'])
     ->group(function () {
 
-        Route::post('/', [LeaveRequestController::class, 'store']);
-        Route::get('/', [LeaveRequestController::class, 'index']);
-        Route::get('/{id}', [LeaveRequestController::class, 'show']);
+        Route::post('/', [
+            LeaveRequestController::class,
+            'store'
+        ]);
+
+        Route::get('/', [
+            LeaveRequestController::class,
+            'index'
+        ]);
+
+        Route::get('/{id}', [
+            LeaveRequestController::class,
+            'show'
+        ]);
+
     });
 
 
-// SCHOOL LOCATION (EMPLOYEE) - titik dan radius area presensi
+// =====================================================
+// SCHOOL LOCATION (EMPLOYEE)
+// =====================================================
+
 Route::prefix('v1/school-location')
     ->middleware(['auth:sanctum', 'password.changed'])
     ->group(function () {
-        Route::get('/', [SchoolAreaController::class, 'show']);
+
+        Route::get('/', [
+            SchoolAreaController::class,
+            'show'
+        ]);
+
     });
 
 
+// =====================================================
 // FACE CHECK (EMPLOYEE)
+// =====================================================
+
 Route::prefix('v1/face')
     ->middleware(['auth:sanctum', 'password.changed'])
     ->group(function () {
-        Route::post('/check', [FaceController::class, 'check']);
+
+        Route::post('/check', [
+            FaceController::class,
+            'check'
+        ]);
+
     });
 
 
+// =====================================================
 // DASHBOARD (EMPLOYEE)
-Route::middleware(['auth:sanctum', 'password.changed'])->group(function () {
-    // Dashboard utama employee
-    Route::get('/v1/dashboard', [DashboardController::class, 'index']);
+// =====================================================
 
-    // Statistik presensi bulanan employee
-    Route::get(
-        '/v1/dashboard/monthly-attendance',
-        [DashboardController::class, 'monthlyAttendance']
-    );
-});
+Route::middleware(['auth:sanctum', 'password.changed'])
+    ->group(function () {
+
+        // Dashboard utama employee
+        Route::get('/v1/dashboard', [
+            DashboardController::class,
+            'index'
+        ]);
+
+        // Statistik presensi bulanan employee
+        Route::get('/v1/dashboard/monthly-attendance', [
+            DashboardController::class,
+            'monthlyAttendance'
+        ]);
+
+    });
