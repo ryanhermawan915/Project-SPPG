@@ -139,17 +139,6 @@ class _LoginPageState extends State<LoginPage> {
                         onPressed: _handleLogin,
                         isLoading: _isLoading,
                       ),
-                      const SizedBox(height: 10),
-                      Center(
-                        child: TextButton(
-                          onPressed: () =>
-                              Navigator.pushNamed(context, AppRoutes.forgot),
-                          child: Text(
-                            'Lupa Password',
-                            style: TextStyle(color: Colors.blue),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
