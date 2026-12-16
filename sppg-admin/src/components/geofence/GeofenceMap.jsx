@@ -1,15 +1,24 @@
-import React, { useMemo, useRef } from 'react';
-import { MapContainer, TileLayer, Marker, Circle } from 'react-leaflet';
+import React, { useMemo, useRef, useEffect } from 'react';
+import { MapContainer, TileLayer, Marker, Circle, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-// Fix ikon marker default Leaflet yang sering hilang di Vite/React
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png',
   iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
 });
+
+function MapFlyTo({ center }) {
+  const map = useMap();
+  useEffect(() => {
+    if (center && Number.isFinite(center[0]) && Number.isFinite(center[1])) {
+      map.setView(center, map.getZoom(), { animate: true });
+    }
+  }, [center, map]);
+  return null;
+}
 
 export default function GeofenceMap({ center, radius, onCenterChange }) {
   const markerRef = useRef(null);
@@ -39,6 +48,7 @@ export default function GeofenceMap({ center, radius, onCenterChange }) {
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
+        <MapFlyTo center={center} />
         <Marker
           draggable
           eventHandlers={eventHandlers}

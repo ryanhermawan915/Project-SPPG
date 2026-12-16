@@ -5,88 +5,85 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\SchoolLocation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class SchoolLocationController extends Controller
 {
-    private function ensureAdmin(Request $request)
+    /**
+     * GET /api/v1/admin/school-location
+     * 404 jika belum dikonfigurasi → frontend pakai DEFAULT_LOCATION.
+     */
+    public function show()
     {
-        if ($request->user()->role !== 'admin') {
-            return response()->json([
-                'message' => 'Akses hanya untuk admin.',
-            ], 403);
-        }
-
-        return null;
-    }
-
-    private function formatLocation(SchoolLocation $location): array
-    {
-        return [
-            'id' => $location->id,
-            'name' => $location->name,
-            'address' => $location->address,
-            'latitude' => $location->latitude,
-            'longitude' => $location->longitude,
-            'radius_meters' => (int) $location->radius_meters,
-            'is_active' => (bool) $location->is_active,
-            'created_at' => $location->created_at
-                ?->copy()
-                ->timezone(config('app.timezone'))
-                ->toIso8601String(),
-            'updated_at' => $location->updated_at
-                ?->copy()
-                ->timezone(config('app.timezone'))
-                ->toIso8601String(),
-        ];
-    }
-
-    // Melihat konfigurasi lokasi sekolah
-    public function show(Request $request)
-    {
-        if ($response = $this->ensureAdmin($request)) {
-            return $response;
-        }
-
         $location = SchoolLocation::first();
 
         if (!$location) {
             return response()->json([
-                'message' => 'Lokasi sekolah belum dikonfigurasi.',
+                'message' => 'School location not configured.',
             ], 404);
         }
 
         return response()->json([
-            'message' => 'Data lokasi sekolah berhasil diambil.',
-            'data' => $this->formatLocation($location),
+            'data' => $this->transform($location),
         ]);
     }
 
-    // Memperbarui konfigurasi lokasi sekolah
+    /**
+     * PUT /api/v1/admin/school-location
+     * Update atau buat data lokasi sekolah.
+     */
     public function update(Request $request)
     {
-        if ($response = $this->ensureAdmin($request)) {
-            return $response;
+        $validator = Validator::make($request->all(), [
+            'name'          => 'required|string|max:255',
+            'address'       => 'nullable|string|max:500',
+            'latitude'      => 'required|numeric|between:-90,90',
+            'longitude'     => 'required|numeric|between:-180,180',
+            'radius_meters' => 'required|integer|min:1|max:100000',
+            'is_active'     => 'sometimes|boolean',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validation failed.',
+                'errors'  => $validator->errors(),
+            ], 422);
         }
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'address' => ['nullable', 'string'],
-            'latitude' => ['required', 'numeric', 'between:-90,90'],
-            'longitude' => ['required', 'numeric', 'between:-180,180'],
-            'radius_meters' => ['required', 'integer', 'min:1'],
-        ]);
+        $data = $validator->validated();
 
         $location = SchoolLocation::first();
 
         if (!$location) {
-            $location = SchoolLocation::create($validated);
-        } else {
-            $location->update($validated);
+            $location = new SchoolLocation();
+            $data['is_active'] = $data['is_active'] ?? false;
         }
 
+        $location->fill($data);
+        $location->save();
+
         return response()->json([
-            'message' => 'Konfigurasi lokasi sekolah berhasil diperbarui.',
-            'data' => $this->formatLocation($location),
+            'message' => 'School location updated.',
+            'data'    => $this->transform($location->fresh()),
         ]);
+    }
+
+    /**
+     * Mapping model → JSON yang diharapkan frontend:
+     * name, address, latitude, longitude, radius_meters, is_active.
+     */
+    private function transform(SchoolLocation $location): array
+    {
+        return [
+            'id'            => $location->id,
+            'name'          => $location->name,
+            'address'       => $location->address,
+            'latitude'      => (float) $location->latitude,
+            'longitude'     => (float) $location->longitude,
+            'radius_meters' => (int) $location->radius_meters,
+            'is_active'     => (bool) $location->is_active,
+            'created_at'    => $location->created_at,
+            'updated_at'    => $location->updated_at,
+        ];
     }
 }

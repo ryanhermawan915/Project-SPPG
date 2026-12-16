@@ -3,6 +3,9 @@ import { Save, RotateCcw, Power } from 'lucide-react';
 
 export default function GeofenceForm({
   locationName,
+  onLocationNameChange,
+  alamat,
+  onAlamatChange,
   radius,
   isActive,
   onRadiusChange,
@@ -15,7 +18,24 @@ export default function GeofenceForm({
     <div className="bg-card p-5 rounded-card border border-line shadow-soft space-y-4">
       <div>
         <h3 className="text-base font-semibold">Pengaturan Geofencing</h3>
-        <p className="text-sm text-ink/55">{locationName || 'Lokasi Sekolah'}</p>
+
+        <label className="block text-sm font-medium mt-3 mb-1">Nama Lokasi</label>
+        <input
+          type="text"
+          value={locationName}
+          onChange={(e) => onLocationNameChange?.(e.target.value)}
+          placeholder="Nama lokasi (mis. SMAN 1 Jakarta)"
+          className="w-full px-3 py-2 rounded-lg border border-line bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+        />
+
+        <label className="block text-sm font-medium mt-3 mb-1">Alamat</label>
+        <textarea
+          rows={2}
+          value={alamat}
+          onChange={(e) => onAlamatChange?.(e.target.value)}
+          placeholder="Alamat lengkap lokasi"
+          className="w-full px-3 py-2 rounded-lg border border-line bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
+        />
       </div>
 
       <div>
@@ -44,7 +64,7 @@ export default function GeofenceForm({
         <button
           onClick={onSave}
           disabled={loading}
-          className="flex items-center gap-2 px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 transition"
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 transition shadow-sm"
         >
           <Save size={16} />
           {loading ? 'Menyimpan…' : 'Simpan'}
@@ -52,7 +72,7 @@ export default function GeofenceForm({
         <button
           onClick={onReset}
           disabled={loading}
-          className="flex items-center gap-2 px-4 py-2 bg-surface text-ink text-sm font-medium rounded-lg border border-line hover:bg-line/40 disabled:opacity-50 transition"
+          className="flex items-center gap-2 px-4 py-2 bg-white text-ink text-sm font-medium rounded-lg border border-line hover:bg-gray-100 disabled:opacity-50 transition"
         >
           <RotateCcw size={16} />
           Reset
@@ -62,7 +82,7 @@ export default function GeofenceForm({
           disabled={loading}
           className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition ml-auto ${
             isActive
-              ? 'bg-green-50 text-success border border-success/30 hover:bg-green-100'
+              ? 'bg-green-50 text-green-700 border border-green-300 hover:bg-green-100'
               : 'bg-red-50 text-red-600 border border-red-200 hover:bg-red-100'
           }`}
         >

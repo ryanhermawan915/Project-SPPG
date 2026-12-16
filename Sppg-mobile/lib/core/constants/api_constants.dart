@@ -1,39 +1,73 @@
-/// Semua alamat API ada di sini. Ubah [baseUrl] sesuai server backend.
+
+/// Semua alamat API aplikasi SPPG.
+/// Backend menggunakan Laravel.
 class ApiConstants {
   ApiConstants._();
 
-  /// Emulator Android: pakai 10.0.2.2 untuk mengakses localhost komputer.
-  /// HP asli: pakai IP komputer (contoh http://192.168.1.10:8000) atau domain server.
+  /// Base URL backend Laravel.
   ///
-  /// Bisa diganti tanpa mengedit file ini, misalnya untuk HP asli:
-  /// flutter run --dart-define=API_BASE_URL=http://192.168.20.62:8000
+  /// Google Chrome / Flutter Web:
+  /// http://127.0.0.1:8000
+  ///
+  /// Android Emulator:
+  /// http://10.0.2.2:8000
+  ///
+  /// HP Android asli:
+  /// http://IP-KOMPUTER:8000
+  ///
+  /// Bisa diganti melalui:
+  /// flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000
+
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000',
+    defaultValue: 'http://127.0.0.1:8000',
   );
+
+  /// Prefix API Laravel
   static const String prefix = '/api/v1';
 
-  // A. Auth
+  /// URL dasar API
+  static String get apiUrl => '$baseUrl$prefix';
+
+  // ==========================================
+  // A. AUTHENTICATION
+  // ==========================================
+
   static const String login = '/auth/login';
   static const String me = '/auth/me';
   static const String changePassword = '/auth/change-password';
   static const String logout = '/auth/logout';
 
-  // G. Presensi pegawai
+  // ==========================================
+  // B. PRESENSI PEGAWAI
+  // ==========================================
+
   static const String checkIn = '/attendance/check-in';
   static const String checkOut = '/attendance/check-out';
   static const String attendanceToday = '/attendance/today';
   static const String attendanceHistory = '/attendance/history';
 
-  // I. Pengajuan izin dan sakit
+  // ==========================================
+  // C. PENGAJUAN IZIN DAN SAKIT
+  // ==========================================
+
   static const String leaveRequests = '/leave-requests';
 
-  // J. Dashboard
+  // ==========================================
+  // D. DASHBOARD
+  // ==========================================
+
   static const String dashboard = '/dashboard';
 
-  // K. Cek wajah (diproses server)
+  // ==========================================
+  // E. FACE RECOGNITION
+  // ==========================================
+
   static const String faceCheck = '/face/check';
 
-  // L. Lokasi sekolah (titik dan radius area presensi dari server)
+  // ==========================================
+  // F. LOKASI SEKOLAH
+  // ==========================================
+
   static const String schoolLocation = '/school-location';
 }
