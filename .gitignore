@@ -31,3 +31,8 @@ Thumbs.db
 # Local backup files
 *.backup
 *.bak
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
