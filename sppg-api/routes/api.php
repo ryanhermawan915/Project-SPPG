@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\Admin\SchoolLocationController;
 use App\Http\Controllers\Api\V1\Admin\LeaveRequestController as AdminLeaveRequestController;
 use App\Http\Controllers\Api\V1\Admin\AttendanceController as AdminAttendanceController;
 use App\Http\Controllers\Api\V1\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Api\V1\Admin\AttendanceRecapController;
 
 
 // =====================================================
@@ -257,6 +258,16 @@ Route::prefix('v1/admin')
             ]);
 
         });
+
+
+        // -------------------------------------------------
+        // ADMIN ATTENDANCE RECAP
+        // -------------------------------------------------
+
+        Route::get('/attendance-recap', [
+            AttendanceRecapController::class,
+            'index'
+        ]);
 
 
         // -------------------------------------------------
