@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 class AuthController extends Controller
 {
@@ -15,7 +16,7 @@ class AuthController extends Controller
      */
     public function login(Request $request): JsonResponse
     {
-        // Login bisa memakai email (aplikasi admin) atau NIP (aplikasi mobile)
+        // Login bisa memakai email (aplikasi admin) atau NIP (aplikasi mobile).
         $validated = $request->validate([
             'email' => 'required_without:nip|nullable|email',
             'nip' => 'required_without:email|nullable|string|max:50',
@@ -28,7 +29,10 @@ class AuthController extends Controller
                 $query->where('employee_number', trim($validated['nip']));
             })->first();
         } else {
-            $user = User::where('email', strtolower(trim($validated['email'])))->first();
+            $user = User::where(
+                'email',
+                strtolower(trim($validated['email']))
+            )->first();
         }
 
         if (! $user || ! Hash::check(
@@ -62,6 +66,10 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
+                'photo_url' => $this->getProfilePhotoUrl(
+                    $request,
+                    $user->photo_path
+                ),
                 'is_face_registered' => (bool) $user->faceProfile?->is_active,
                 'account_status' => $user->account_status,
                 'must_change_password' => $user->must_change_password,
@@ -89,6 +97,10 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
+                'photo_url' => $this->getProfilePhotoUrl(
+                    $request,
+                    $user->photo_path
+                ),
                 'is_face_registered' => (bool) $user->faceProfile?->is_active,
                 'account_status' => $user->account_status,
                 'must_change_password' => $user->must_change_password,
@@ -102,7 +114,7 @@ class AuthController extends Controller
         ]);
     }
 
-        /**
+    /**
      * Mengganti password sementara atau password akun.
      */
     public function changePassword(Request $request): JsonResponse
@@ -149,6 +161,9 @@ class AuthController extends Controller
         ]);
     }
 
+    /**
+     * Mengakhiri semua sesi pengguna.
+     */
     public function logoutAll(Request $request): JsonResponse
     {
         $request->user()->tokens()->delete();
@@ -156,5 +171,80 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Semua sesi berhasil diakhiri.',
         ]);
+    }
+
+    /**
+     * Upload atau mengganti foto profil akun yang sedang login.
+     */
+    public function updateProfilePhoto(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'photo' => [
+                'required',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:5120',
+            ],
+        ]);
+
+        // Mengambil akun berdasarkan token yang sedang digunakan.
+        $user = $request->user();
+
+        // Simpan foto baru terlebih dahulu.
+        $path = $request->file('photo')->store(
+            'profile-photos/' . $user->id,
+            'public'
+        );
+
+        if (! $path) {
+            return response()->json([
+                'message' => 'Foto profil gagal disimpan.',
+            ], 500);
+        }
+
+        // Simpan path foto baru ke database.
+        $oldPhotoPath = $user->photo_path;
+
+        $user->photo_path = $path;
+        $user->save();
+
+        // Hapus foto lama setelah foto baru berhasil disimpan.
+        if ($oldPhotoPath && $oldPhotoPath !== $path) {
+            Storage::disk('public')->delete($oldPhotoPath);
+        }
+
+        return response()->json([
+            'message' => 'Foto profil berhasil diperbarui.',
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'photo_url' => $this->getProfilePhotoUrl(
+                    $request,
+                    $user->photo_path
+                ),
+            ],
+        ]);
+    }
+
+    /**
+     * Menghasilkan URL foto profil pengguna.
+     */
+    private function getProfilePhotoUrl(
+        Request $request,
+        ?string $photoPath
+    ): ?string {
+        if (! $photoPath) {
+            return null;
+        }
+
+        $url = Storage::disk('public')->url($photoPath);
+
+        // Jika URL sudah absolut, gunakan langsung.
+        if (parse_url($url, PHP_URL_SCHEME)) {
+            return $url;
+        }
+
+        // Jika masih berupa path relatif, gunakan host request.
+        return $request->getSchemeAndHttpHost() . '/' . ltrim($url, '/');
     }
 }

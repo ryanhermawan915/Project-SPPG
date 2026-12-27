@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Http\Request;
@@ -34,6 +33,11 @@ Route::prefix('v1/auth')->group(function () {
 
         Route::get('/me', [AuthController::class, 'me']);
 
+        Route::post('/profile-photo', [
+            AuthController::class,
+            'updateProfilePhoto'
+        ]);
+                
         Route::post('/change-password', [
             AuthController::class,
             'changePassword'
