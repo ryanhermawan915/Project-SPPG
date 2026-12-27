@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/user_session.dart';
 import '../../../data/models/user_model.dart';
@@ -15,6 +17,61 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   bool _isLogoutHovered = false;
   bool _isGantiPassHovered = false;
+  bool _isUploadingPhoto = false;
+
+  final ImagePicker _imagePicker = ImagePicker();
+
+  Future<void> _pickAndUploadProfilePhoto() async {
+    if (_isUploadingPhoto) return;
+
+    try {
+      // Buka galeri atau file picker.
+      final XFile? pickedImage = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1200,
+      );
+
+      // Pengguna membatalkan pemilihan foto.
+      if (pickedImage == null) return;
+
+      if (!mounted) return;
+
+      setState(() {
+        _isUploadingPhoto = true;
+      });
+
+      // Upload foto ke backend Laravel.
+      await AuthRepository.uploadProfilePhoto(
+        filePath: pickedImage.path,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Foto profil berhasil diperbarui.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memperbarui foto profil: $e'),
+          backgroundColor: AppColors.danger,
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUploadingPhoto = false;
+        });
+      }
+    }
+  }
 
   Future<void> _logout(BuildContext context) async {
     final confirm = await showDialog<bool>(
@@ -41,6 +98,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
     if (confirm == true) {
       await AuthRepository.logout();
+
       if (context.mounted) {
         Navigator.pushNamedAndRemoveUntil(
           context,
@@ -60,15 +118,78 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  Widget _buildProfileAvatar(UserModel user) {
+    final photoUrl = user.fotoProfil;
+
+    return GestureDetector(
+      onTap: _isUploadingPhoto ? null : _pickAndUploadProfilePhoto,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CircleAvatar(
+            radius: 30,
+            backgroundColor: Colors.grey[300],
+            backgroundImage: photoUrl != null && photoUrl.isNotEmpty
+                ? NetworkImage(photoUrl)
+                : const NetworkImage(
+                    'https://i.pravatar.cc/150?img=11',
+                  ),
+          ),
+
+          // Ikon kamera untuk menandakan foto bisa diganti.
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white,
+                  width: 2,
+                ),
+              ),
+              child: const Icon(
+                Icons.camera_alt,
+                color: Colors.white,
+                size: 12,
+              ),
+            ),
+          ),
+
+          // Loading saat foto sedang diunggah.
+          if (_isUploadingPhoto)
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: Colors.black54,
+                shape: BoxShape.circle,
+              ),
+              child: const Padding(
+                padding: EdgeInsets.all(18),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildContent(BuildContext context, UserModel user) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA), // Background abu-abu muda
+      backgroundColor: const Color(0xFFF5F7FA),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              // --- KARTU HEADER PROFIL ---
+              // KARTU HEADER PROFIL
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -87,14 +208,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     // Baris Atas: Foto, Nama, Panah
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 30,
-                          backgroundColor: Colors.grey[300],
-                          backgroundImage: NetworkImage(
-                            user.fotoProfil ??
-                                'https://i.pravatar.cc/150?img=11', // foto default
-                          ),
-                        ),
+                        _buildProfileAvatar(user),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Column(
@@ -116,6 +230,18 @@ class _ProfilePageState extends State<ProfilePage> {
                                   color: Colors.grey[600],
                                 ),
                               ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _isUploadingPhoto
+                                    ? 'Mengunggah foto...'
+                                    : 'Ketuk foto untuk mengganti',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: _isUploadingPhoto
+                                      ? AppColors.primary
+                                      : Colors.grey[500],
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -126,6 +252,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       ],
                     ),
                     const Divider(height: 24),
+
                     // Baris Bawah: Status & Badge
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -144,7 +271,7 @@ class _ProfilePageState extends State<ProfilePage> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.success, // Warna hijau
+                            color: AppColors.success,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: const Text(
@@ -163,10 +290,12 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 16),
 
-              // --- KARTU DETAIL INFORMASI ---
+              // KARTU DETAIL INFORMASI
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
@@ -182,7 +311,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   children: [
                     _InfoRow(label: 'NIP', value: user.nip),
                     _InfoRow(label: 'Nama', value: user.nama),
-                    _InfoRow(label: 'Jenis Kelamin', value: user.jenisKelamin),
+                    _InfoRow(
+                      label: 'Jenis Kelamin',
+                      value: user.jenisKelamin,
+                    ),
                     _InfoRow(label: 'Email', value: user.email),
                     _InfoRow(label: 'No HP', value: user.noHp),
                     _InfoRow(
@@ -194,22 +326,38 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ),
               const SizedBox(height: 16),
-             MouseRegion(
-                onEnter: (_) => setState(() => _isGantiPassHovered = true),
-                onExit: (_) => setState(() => _isGantiPassHovered = false),
+
+              // TOMBOL GANTI PASSWORD
+              MouseRegion(
+                onEnter: (_) {
+                  setState(() => _isGantiPassHovered = true);
+                },
+                onExit: (_) {
+                  setState(() => _isGantiPassHovered = false);
+                },
                 child: GestureDetector(
-                  onTapDown: (_) => setState(() => _isGantiPassHovered = true),
-                  onTapUp: (_) => setState(() => _isGantiPassHovered = false),
-                  onTapCancel: () =>
-                      setState(() => _isGantiPassHovered = false),
-                  onTap: () =>
-                      Navigator.pushNamed(context, AppRoutes.changePass),
+                  onTapDown: (_) {
+                    setState(() => _isGantiPassHovered = true);
+                  },
+                  onTapUp: (_) {
+                    setState(() => _isGantiPassHovered = false);
+                  },
+                  onTapCancel: () {
+                    setState(() => _isGantiPassHovered = false);
+                  },
+                  onTap: () {
+                    Navigator.pushNamed(
+                      context,
+                      AppRoutes.changePass,
+                    );
+                  },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 16),
+                      horizontal: 16,
+                      vertical: 16,
+                    ),
                     decoration: BoxDecoration(
-                      // Berubah jadi biru transparan saat di-hover/ditekan
                       color: _isGantiPassHovered
                           ? AppColors.primary.withValues(alpha: 0.1)
                           : Colors.white,
@@ -231,7 +379,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       children: [
                         Icon(
                           Icons.lock_outline,
-                          color: AppColors.primary, // Ikon selalu biru
+                          color: AppColors.primary,
                           size: 22,
                         ),
                         const SizedBox(width: 12),
@@ -240,7 +388,6 @@ class _ProfilePageState extends State<ProfilePage> {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            // Teks berubah jadi biru saat hover
                             color: _isGantiPassHovered
                                 ? AppColors.primary
                                 : Colors.black87,
@@ -260,21 +407,32 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 5),
 
-              // --- TOMBOL KELUAR AKUN (HOVER EFFECT) ---
+              // TOMBOL KELUAR AKUN
               MouseRegion(
-                onEnter: (_) => setState(() => _isLogoutHovered = true),
-                onExit: (_) => setState(() => _isLogoutHovered = false),
+                onEnter: (_) {
+                  setState(() => _isLogoutHovered = true);
+                },
+                onExit: (_) {
+                  setState(() => _isLogoutHovered = false);
+                },
                 child: GestureDetector(
-                  onTapDown: (_) => setState(() => _isLogoutHovered = true),
-                  onTapUp: (_) => setState(() => _isLogoutHovered = false),
-                  onTapCancel: () => setState(() => _isLogoutHovered = false),
+                  onTapDown: (_) {
+                    setState(() => _isLogoutHovered = true);
+                  },
+                  onTapUp: (_) {
+                    setState(() => _isLogoutHovered = false);
+                  },
+                  onTapCancel: () {
+                    setState(() => _isLogoutHovered = false);
+                  },
                   onTap: () => _logout(context),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 16),
+                      horizontal: 16,
+                      vertical: 16,
+                    ),
                     decoration: BoxDecoration(
-                      // Berubah jadi merah transparan saat di-hover/ditekan
                       color: _isLogoutHovered
                           ? AppColors.danger.withValues(alpha: 0.1)
                           : Colors.white,
@@ -296,7 +454,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       children: [
                         Icon(
                           Icons.logout,
-                          color: AppColors.danger, // Ikon selalu merah
+                          color: AppColors.danger,
                           size: 22,
                         ),
                         const SizedBox(width: 12),
@@ -305,7 +463,6 @@ class _ProfilePageState extends State<ProfilePage> {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            // Teks berubah jadi merah solid saat hover
                             color: _isLogoutHovered
                                 ? AppColors.danger
                                 : Colors.black87,
@@ -331,7 +488,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 }
 
-// --- WIDGET BARIS INFORMASI ---
+// WIDGET BARIS INFORMASI
 class _InfoRow extends StatelessWidget {
   final String label;
   final String value;

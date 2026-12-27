@@ -37,6 +37,7 @@ class ApiConstants {
   static const String me = '/auth/me';
   static const String changePassword = '/auth/change-password';
   static const String logout = '/auth/logout';
+   static const String profilePhoto = '/auth/profile-photo';
 
   // ==========================================
   // B. PRESENSI PEGAWAI

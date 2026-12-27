@@ -1,3 +1,4 @@
+
 import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
@@ -25,7 +26,6 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
 
   // Status
   bool? _locationOk;
-  double? _distance;
   String? _locationMessage;
   bool _faceDetected = false;
   String? _faceMessage;
@@ -71,7 +71,6 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
     setState(() {
       _isProcessing = false;
       _locationOk = result.isInside;
-      _distance = result.distanceMeters;
       _locationMessage = result.errorMessage ??
           (result.isInside
               ? 'Anda berada dalam area sekolah (${GeofenceService.formatDistance(result.distanceMeters)} dari pusat)'
@@ -80,7 +79,8 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
   }
 
   Future<void> _startScan() async {
-    if (_cameraController == null || !_cameraController!.value.isInitialized) {
+    if (_cameraController == null ||
+        !_cameraController!.value.isInitialized) {
       return;
     }
 
@@ -89,7 +89,6 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
       _faceDetected = false;
       _faceMessage = null;
       _locationOk = null;
-      _distance = null;
       _locationMessage = null;
     });
 
@@ -102,15 +101,14 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
       if (!mounted) return;
       setState(() {
         _locationOk = loc.isInside;
-        _distance = loc.distanceMeters;
         _locationMessage = loc.errorMessage ??
             (loc.isInside
                 ? 'Lokasi valid (${GeofenceService.formatDistance(loc.distanceMeters)})'
                 : 'Di luar area (${GeofenceService.formatDistance(loc.distanceMeters)})');
       });
 
-      // 3. Lokasi valid -> kirim foto ke server. Pengenalan wajah dilakukan
-      //    di server (SPPG Face Recognition), bukan di perangkat.
+      // 3. Lokasi valid -> kirim foto ke server.
+      // Pengenalan wajah dilakukan di server (SPPG Face Recognition).
       if (loc.isInside) {
         try {
           if (_selectedMode == 'Berangkat') {
@@ -126,6 +124,7 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
               longitude: loc.userLng!,
             );
           }
+
           if (!mounted) return;
           setState(() {
             _faceDetected = true;
@@ -260,41 +259,46 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
             children: [
               Text(
                 'Posisikan wajah Anda di dalam bingkai',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 14,
+                ),
               ),
               const SizedBox(height: 16),
 
-              // --- PREVIEW KAMERA (Tinggi disesuaikan menjadi 400) ---
+              // Preview kamera
               SizedBox(
-                height: 400, // <-- Diubah dari 320 ke 400 agar lebih panjang
+                height: 400,
                 width: double.infinity,
                 child: Container(
                   decoration: BoxDecoration(
                     color: Colors.black,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color:
-                          _faceDetected ? AppColors.success : AppColors.primary,
+                      color: _faceDetected
+                          ? AppColors.success
+                          : AppColors.primary,
                       width: 3,
                     ),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: _isCameraInitialized && _cameraController != null
+                  child: _isCameraInitialized &&
+                          _cameraController != null
                       ? Stack(
                           fit: StackFit.expand,
                           children: [
-                            // Membungkus CameraPreview agar proporsional di dalam kotak
                             Center(
                               child: CameraPreview(_cameraController!),
                             ),
-                            // Overlay bingkai wajah (oval) - Ukuran disesuaikan
                             Center(
                               child: Container(
-                                width: 220, // <-- Diperbesar agar proporsional
-                                height: 280, // <-- Diperbesar agar proporsional
+                                width: 220,
+                                height: 280,
                                 decoration: BoxDecoration(
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.6),
+                                    color: Colors.white.withValues(
+                                      alpha: 0.6,
+                                    ),
                                     width: 2,
                                   ),
                                   borderRadius: BorderRadius.circular(120),
@@ -318,8 +322,11 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Icon(Icons.videocam_off,
-                                      color: Colors.white70, size: 40),
+                                  const Icon(
+                                    Icons.videocam_off,
+                                    color: Colors.white70,
+                                    size: 40,
+                                  ),
                                   const SizedBox(height: 12),
                                   Text(
                                     _cameraError!,
@@ -332,15 +339,20 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
                                   const SizedBox(height: 12),
                                   OutlinedButton.icon(
                                     onPressed: _initCamera,
-                                    icon: const Icon(Icons.refresh,
-                                        color: Colors.white),
+                                    icon: const Icon(
+                                      Icons.refresh,
+                                      color: Colors.white,
+                                    ),
                                     label: const Text(
                                       'Coba Lagi',
-                                      style: TextStyle(color: Colors.white),
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                      ),
                                     ),
                                     style: OutlinedButton.styleFrom(
                                       side: const BorderSide(
-                                          color: Colors.white54),
+                                        color: Colors.white54,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -348,17 +360,22 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
                             )
                           : const Center(
                               child: CircularProgressIndicator(
-                                  color: Colors.white),
+                                color: Colors.white,
+                              ),
                             ),
                 ),
               ),
               const SizedBox(height: 16),
 
-              // Status wajah & lokasi
+              // Status wajah dan lokasi
               if (_faceMessage != null)
                 _StatusTile(
-                  icon: _faceDetected ? Icons.face : Icons.face_retouching_off,
-                  color: _faceDetected ? AppColors.success : AppColors.danger,
+                  icon: _faceDetected
+                      ? Icons.face
+                      : Icons.face_retouching_off,
+                  color: _faceDetected
+                      ? AppColors.success
+                      : AppColors.danger,
                   text: _faceMessage!,
                 ),
               if (_locationMessage != null)
@@ -396,15 +413,18 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
                       child: _ModeButton(
                         label: 'Berangkat',
                         selected: _selectedMode == 'Berangkat',
-                        onTap: () =>
-                            setState(() => _selectedMode = 'Berangkat'),
+                        onTap: () {
+                          setState(() => _selectedMode = 'Berangkat');
+                        },
                       ),
                     ),
                     Expanded(
                       child: _ModeButton(
                         label: 'Pulang',
                         selected: _selectedMode == 'Pulang',
-                        onTap: () => setState(() => _selectedMode = 'Pulang'),
+                        onTap: () {
+                          setState(() => _selectedMode = 'Pulang');
+                        },
                       ),
                     ),
                   ],
@@ -429,14 +449,19 @@ class _ScanPresencePageState extends State<ScanPresencePage> {
                           ),
                         )
                       : const Icon(Icons.camera_alt),
-                  label: Text(_isScanning ? 'Memproses...' : 'Mulai Scan'),
+                  label: Text(
+                    _isScanning ? 'Memproses...' : 'Mulai Scan',
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
               Text(
                 'Pastikan wajah terlihat jelas dan Anda berada di area sekolah',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ],
           ),
