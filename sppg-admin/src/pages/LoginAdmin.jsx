@@ -77,11 +77,11 @@ export default function LoginAdmin() {
       <div className="relative w-full max-w-md">
         {/* Logo + nama sistem (di atas card) */}
         <div className="flex flex-col items-center mb-6">
-          <div className="w-20 h-20 rounded-2xl bg-white shadow-lg shadow-blue-200/60 ring-1 ring-slate-200 flex items-center justify-center mb-3 overflow-hidden">
+          <div className="w-28 h-28 rounded-3xl bg-gradient-to-br from-navy-900 to-navy-700 shadow-xl shadow-blue-900/30 ring-1 ring-navy-700 flex items-center justify-center mb-3 overflow-hidden p-3">
             <img
               src="/logo-sppg.png"
               alt="Logo SPPG"
-              className="w-20 h-20 object-contain"
+              className="w-full h-full object-contain"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
                 const fallback = e.currentTarget.nextElementSibling;
@@ -90,11 +90,13 @@ export default function LoginAdmin() {
             />
             <span
               style={{ display: 'none' }}
-              className="w-full h-full items-center justify-center text-blue-600 font-extrabold text-2xl"
+              className="w-full h-full items-center justify-center text-white font-extrabold text-2xl"
             >
               S
             </span>
           </div>
+          <p className="text-sm font-semibold text-slate-700">SPPG Admin</p>
+          <p className="text-xs text-slate-500">Presensi Guru &amp; Karyawan</p>
         </div>
 
         {/* Card form */}

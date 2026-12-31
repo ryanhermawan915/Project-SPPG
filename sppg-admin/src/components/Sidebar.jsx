@@ -49,11 +49,11 @@ export default function Sidebar() {
 
         {/* Brand */}
         <div className="h-16 flex items-center gap-3 px-5 border-b border-gray-100 shrink-0">
-          <div className="w-10 h-10 rounded-xl bg-navy-50 ring-1 ring-navy-100 flex items-center justify-center overflow-hidden shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-navy-900 to-navy-700 flex items-center justify-center overflow-hidden shrink-0 p-1">
             <img
               src="/logo-sppg.png"
               alt="Logo SPPG"
-              className="w-8 h-8 object-contain"
+              className="w-full h-full object-contain"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
                 e.currentTarget.nextElementSibling.style.display = 'flex';
@@ -62,7 +62,7 @@ export default function Sidebar() {
 
             <ShieldCheck
               size={20}
-              className="text-navy-700 hidden"
+              className="text-white hidden"
             />
           </div>
 

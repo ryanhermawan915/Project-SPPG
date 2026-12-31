@@ -6,6 +6,7 @@ import '../../../core/services/user_session.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../routes/app_router.dart';
+import '../../widgets/user_avatar.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -126,14 +127,10 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          CircleAvatar(
+          UserAvatar(
+            name: user.nama,
+            photoUrl: photoUrl,
             radius: 30,
-            backgroundColor: Colors.grey[300],
-            backgroundImage: photoUrl != null && photoUrl.isNotEmpty
-                ? NetworkImage(photoUrl)
-                : const NetworkImage(
-                    'https://i.pravatar.cc/150?img=11',
-                  ),
           ),
 
           // Ikon kamera untuk menandakan foto bisa diganti.
