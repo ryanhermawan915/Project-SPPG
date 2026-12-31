@@ -1,9 +1,11 @@
+
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Save, User } from 'lucide-react';
+import { ArrowLeft, Save, User, Camera, CheckCircle } from 'lucide-react';
 import Card from '../components/Card';
 import Button from '../components/Button';
-import employeeService from '../services/employeeService';
+import FaceRegistration from '../components/FaceRegistration';
+import { employeeService } from '../services/employeeService';
 
 const MATA_PELAJARAN = [
   'Matematika', 'Bahasa Indonesia', 'Bahasa Inggris', 'IPA', 'IPS',
@@ -11,26 +13,40 @@ const MATA_PELAJARAN = [
   'Administrasi', 'Lainnya',
 ];
 
-const emptyForm = { nama: '', nip: '', email: '', noHp: '', jabatan: '' };
+const FACE_ANGLES = ['depan', 'kiri', 'kanan', 'atas', 'bawah', 'senyum'];
+
+const emptyForm = {
+  nama: '',
+  nip: '',
+  email: '',
+  noHp: '',
+  jabatan: '',
+};
 
 export default function EditGuru() {
   const { id } = useParams();
   const navigate = useNavigate();
 
   const [form, setForm] = useState(emptyForm);
+  const [photos, setPhotos] = useState({});
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [savingPhotos, setSavingPhotos] = useState(false);
   const [toast, setToast] = useState(null);
+  const [faceProfile, setFaceProfile] = useState(null);
 
-  // Ambil data pegawai dari API
+  // Memuat data pegawai dan foto wajah lama.
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+
+    async function loadEmployee() {
       try {
         const d = await employeeService.detail(id);
+
         if (cancelled) return;
+
         setForm({
           nama: d.name ?? '',
           nip: d.employee_number ?? '',
@@ -38,47 +54,121 @@ export default function EditGuru() {
           noHp: d.phone ?? '',
           jabatan: d.position ?? '',
         });
-      } catch (err) {
+
+        setFaceProfile(d.face_profile ?? null);
+
+        const images = d.face_profile?.images ?? [];
+        const loadedPhotos = {};
+
+        // Urutkan berdasarkan waktu terbaru.
+        const sortedImages = [...images].sort(
+          (a, b) => new Date(b.created_at) - new Date(a.created_at)
+        );
+
+        // Ambil satu foto terbaru untuk setiap sudut.
+        for (const angle of FACE_ANGLES) {
+          const image = sortedImages.find((item) => item.angle === angle);
+
+          if (!image) continue;
+
+          try {
+            const response = await employeeService.getFaceImage(
+              id,
+              image.id
+            );
+
+            if (cancelled) return;
+
+            const blob = response.data;
+            const mimeType = blob.type || 'image/jpeg';
+            const extension = mimeType.split('/')[1] || 'jpg';
+
+            const file = new File(
+              [blob],
+              `foto-${angle}.${extension}`,
+              { type: mimeType }
+            );
+
+            const dataUrl = await blobToDataUrl(blob);
+
+            if (cancelled) return;
+
+            loadedPhotos[angle] = {
+              file,
+              dataUrl,
+              name: `Foto ${angle} (tersimpan)`,
+              size: file.size,
+            };
+          } catch (error) {
+            console.error(`Gagal memuat foto ${angle}:`, error);
+          }
+        }
+
         if (!cancelled) {
-          setLoadError(err?.response?.data?.message || 'Gagal memuat data pegawai.');
+          setPhotos(loadedPhotos);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setLoadError(
+            error?.response?.data?.message ||
+            'Gagal memuat data pegawai.'
+          );
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
-    })();
-    return () => { cancelled = true; };
+    }
+
+    loadEmployee();
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   function setField(key, value) {
-    setForm((f) => ({ ...f, [key]: value }));
-    setErrors((e) => ({ ...e, [key]: undefined }));
+    setForm((current) => ({ ...current, [key]: value }));
+    setErrors((current) => ({ ...current, [key]: undefined }));
   }
 
   function validate() {
-    const e = {};
-    if (!form.nama.trim()) e.nama = 'Nama wajib diisi.';
-    else if (form.nama.trim().length < 3) e.nama = 'Nama minimal 3 karakter.';
+    const nextErrors = {};
+
+    if (!form.nama.trim()) {
+      nextErrors.nama = 'Nama wajib diisi.';
+    } else if (form.nama.trim().length < 3) {
+      nextErrors.nama = 'Nama minimal 3 karakter.';
+    }
 
     if (form.nip.trim() && !/^\d{6,20}$/.test(form.nip.trim())) {
-      e.nip = 'NIP harus berupa angka 6–20 digit.';
+      nextErrors.nip = 'NIP harus berupa angka 6-20 digit.';
     }
 
-    if (!form.email.trim()) e.email = 'Email wajib diisi.';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = 'Format email tidak valid.';
+    if (!form.email.trim()) {
+      nextErrors.email = 'Email wajib diisi.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      nextErrors.email = 'Format email tidak valid.';
+    }
 
     if (form.noHp.trim() && !/^0\d{8,14}$/.test(form.noHp.trim())) {
-      e.noHp = 'Nomor HP harus diawali 0 dan 9–15 digit.';
+      nextErrors.noHp = 'Nomor HP harus diawali 0 dan 9-15 digit.';
     }
 
-    setErrors(e);
-    return Object.keys(e).length === 0;
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
   }
 
+  // Menyimpan data diri saja.
   async function handleSubmit(ev) {
     ev.preventDefault();
+
     if (!validate()) return;
 
     setSubmitting(true);
+    setToast(null);
+
     try {
       await employeeService.update(id, {
         name: form.nama.trim(),
@@ -87,26 +177,86 @@ export default function EditGuru() {
         phone: form.noHp.trim() || null,
         position: form.jabatan || null,
       });
-      setToast({ type: 'success', text: 'Data pegawai berhasil diperbarui.' });
-      setTimeout(() => navigate('/data-guru'), 900);
-    } catch (err) {
-      const apiErrors = err?.response?.data?.errors;
-      const firstError = apiErrors ? Object.values(apiErrors)[0]?.[0] : null;
+
+      setToast({
+        type: 'success',
+        text: 'Data pegawai berhasil diperbarui.',
+      });
+    } catch (error) {
+      const apiErrors = error?.response?.data?.errors;
+      const firstError = apiErrors
+        ? Object.values(apiErrors)[0]?.[0]
+        : null;
+
       setToast({
         type: 'error',
-        text: firstError || err?.response?.data?.message || 'Gagal menyimpan perubahan.',
+        text:
+          firstError ||
+          error?.response?.data?.message ||
+          'Gagal menyimpan perubahan data diri.',
       });
-      setTimeout(() => setToast(null), 3500);
     } finally {
       setSubmitting(false);
     }
   }
 
-  // Pastikan jabatan lama tetap muncul di dropdown walau tidak ada di daftar
+  // Menyimpan enam foto dan menjalankan enrollment ulang.
+  async function handleSavePhotos() {
+    const missing = FACE_ANGLES.filter((angle) => !photos[angle]?.file);
+
+    if (missing.length > 0) {
+      setToast({
+        type: 'error',
+        text: `Foto belum lengkap: ${missing.join(', ')}.`,
+      });
+      return;
+    }
+
+    setSavingPhotos(true);
+    setToast(null);
+
+    try {
+      const result = await employeeService.uploadFaceImages(id, photos);
+
+      setFaceProfile((current) => ({
+        ...current,
+        is_active: true,
+        total_images: 6,
+        model_version: result?.model_version ?? current?.model_version,
+        registered_at: result?.registered_at ?? new Date().toISOString(),
+      }));
+
+      setToast({
+        type: 'success',
+        text: 'Enam foto berhasil disimpan dan enrollment wajah berhasil diproses.',
+      });
+    } catch (error) {
+      const apiErrors = error?.response?.data?.errors;
+      const firstError = apiErrors
+        ? Object.values(apiErrors)[0]?.[0]
+        : null;
+
+      setToast({
+        type: 'error',
+        text:
+          firstError ||
+          error?.response?.data?.message ||
+          error?.message ||
+          'Gagal menyimpan foto wajah.',
+      });
+    } finally {
+      setSavingPhotos(false);
+    }
+  }
+
   const jabatanOptions =
     form.jabatan && !MATA_PELAJARAN.includes(form.jabatan)
       ? [form.jabatan, ...MATA_PELAJARAN]
       : MATA_PELAJARAN;
+
+  const photoCount = FACE_ANGLES.filter(
+    (angle) => Boolean(photos[angle]?.file)
+  ).length;
 
   if (loading) {
     return (
@@ -142,9 +292,14 @@ export default function EditGuru() {
         >
           <ArrowLeft size={18} />
         </button>
+
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Edit Data Guru / Karyawan</h1>
-          <p className="text-sm text-gray-500">Perbarui data diri. Foto wajah tidak diubah di halaman ini.</p>
+          <h1 className="text-xl font-bold text-gray-900">
+            Edit Data Guru / Karyawan
+          </h1>
+          <p className="text-sm text-gray-500">
+            Perbarui data diri dan foto wajah pegawai.
+          </p>
         </div>
       </div>
 
@@ -181,7 +336,9 @@ export default function EditGuru() {
               <input
                 id="nip"
                 value={form.nip}
-                onChange={(e) => setField('nip', e.target.value.replace(/\D/g, ''))}
+                onChange={(e) =>
+                  setField('nip', e.target.value.replace(/\D/g, ''))
+                }
                 className={inputCls(errors.nip)}
                 inputMode="numeric"
               />
@@ -201,13 +358,19 @@ export default function EditGuru() {
               <input
                 id="noHp"
                 value={form.noHp}
-                onChange={(e) => setField('noHp', e.target.value.replace(/\D/g, ''))}
+                onChange={(e) =>
+                  setField('noHp', e.target.value.replace(/\D/g, ''))
+                }
                 className={inputCls(errors.noHp)}
                 inputMode="numeric"
               />
             </Field>
 
-            <Field label="Mata Pelajaran / Bagian" error={errors.jabatan} htmlFor="jabatan">
+            <Field
+              label="Mata Pelajaran / Bagian"
+              error={errors.jabatan}
+              htmlFor="jabatan"
+            >
               <select
                 id="jabatan"
                 value={form.jabatan}
@@ -215,39 +378,94 @@ export default function EditGuru() {
                 className={inputCls(errors.jabatan)}
               >
                 <option value="">Pilih mata pelajaran</option>
-                {jabatanOptions.map((m) => (
-                  <option key={m} value={m}>{m}</option>
+                {jabatanOptions.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
                 ))}
               </select>
             </Field>
           </div>
-        </Card>
 
-        <div className="flex justify-end gap-2">
-          <button
+          <div className="flex justify-end mt-5">
+            <Button type="submit" loading={submitting}>
+              <Save size={16} />
+              {submitting ? 'Menyimpan...' : 'Simpan Data Diri'}
+            </Button>
+          </div>
+        </Card>
+      </form>
+
+      <Card>
+        <div className="flex items-center gap-2 mb-2">
+          <Camera size={18} className="text-navy-500" />
+          <h2 className="font-semibold text-gray-900">Foto Wajah</h2>
+        </div>
+
+        <p className="text-sm text-gray-500 mb-4">
+          Foto yang sudah tersimpan akan ditampilkan otomatis. Ganti hanya
+          foto yang ingin diperbarui.
+        </p>
+
+        {faceProfile?.is_active ? (
+          <div className="mb-4 flex items-center gap-2 text-sm text-green-700">
+            <CheckCircle size={16} />
+            Profil wajah aktif.
+          </div>
+        ) : (
+          <div className="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800">
+            Profil wajah belum aktif atau belum memiliki enam foto lengkap.
+          </div>
+        )}
+
+        <FaceRegistration
+          photos={photos}
+          onChange={setPhotos}
+        />
+
+        <div className="mt-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <p className="text-sm text-gray-600">
+            Foto tersedia: <strong>{photoCount}/6</strong>
+          </p>
+
+          <Button
             type="button"
-            onClick={() => navigate('/data-guru')}
-            className="h-10 px-4 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50"
+            loading={savingPhotos}
+            disabled={savingPhotos || photoCount !== 6}
+            onClick={handleSavePhotos}
           >
-            Batal
-          </button>
-          <Button type="submit" loading={submitting}>
-            <Save size={16} /> {submitting ? 'Menyimpan…' : 'Simpan Perubahan'}
+            <Save size={16} />
+            {savingPhotos ? 'Memproses Enrollment...' : 'Simpan Foto Wajah'}
           </Button>
         </div>
-      </form>
+      </Card>
     </div>
   );
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Gagal membaca foto.'));
+    reader.readAsDataURL(blob);
+  });
 }
 
 function Field({ label, htmlFor, error, children }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="block text-xs font-medium text-gray-600 mb-1">
+      <label
+        htmlFor={htmlFor}
+        className="block text-xs font-medium text-gray-600 mb-1"
+      >
         {label}
       </label>
       {children}
-      {error && <p className="text-[11px] text-red-600 mt-1">{error}</p>}
+      {error && (
+        <p className="text-[11px] text-red-600 mt-1">{error}</p>
+      )}
     </div>
   );
 }

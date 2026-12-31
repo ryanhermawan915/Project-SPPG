@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Copy, Check, Eye, EyeOff, X } from 'lucide-react';
 import Button from './Button';
@@ -8,7 +9,7 @@ export default function CredentialModal({ open, onClose, credential }) {
 
   if (!open || !credential) return null;
 
-  const { name, email, temporary_password } = credential;
+  const { name, nip, email, temporary_password } = credential;
 
   const copy = async (text, key) => {
     try {
@@ -21,7 +22,7 @@ export default function CredentialModal({ open, onClose, credential }) {
   };
 
   const copyAll = () => {
-    const text = `Nama: ${name}\nEmail: ${email}\nPassword sementara: ${temporary_password}`;
+    const text = `Nama: ${name}\nNIP: ${nip || '-'}\nEmail: ${email}\nPassword sementara: ${temporary_password}`;
     copy(text, 'all');
   };
 
@@ -42,7 +43,11 @@ export default function CredentialModal({ open, onClose, credential }) {
 
         <div className="space-y-3">
           <Field label="Nama" value={name} onCopy={() => copy(name, 'name')} copied={copied === 'name'} />
+
+          <Field label="NIP" value={nip || '-'} onCopy={() => copy(nip || '-', 'nip')} copied={copied === 'nip'} />
+
           <Field label="Email" value={email} onCopy={() => copy(email, 'email')} copied={copied === 'email'} />
+
           <div>
             <p className="text-xs text-gray-400 mb-1">Password Sementara</p>
             <div className="flex items-center gap-2 p-3 rounded-xl bg-gray-50 border border-gray-200">

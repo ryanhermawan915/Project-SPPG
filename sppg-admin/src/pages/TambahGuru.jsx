@@ -5,12 +5,12 @@ import Card from '../components/Card';
 import Button from '../components/Button';
 import FaceRegistration from '../components/FaceRegistration';
 import CredentialModal from '../components/CredentialModal';
-import employeeService from '../services/employeeService';
+import { employeeService } from '../services/employeeService';
 
 const MATA_PELAJARAN = [
   'Matematika', 'Bahasa Indonesia', 'Bahasa Inggris', 'IPA', 'IPS',
   'PPKn', 'Seni Budaya', 'PJOK', 'Informatika', 'Agama',
-  'Administrasi', 'Lainnya',
+  'Administrasi', 'Karyawan', 'Lainnya',
 ];
 
 const initialForm = {
@@ -57,7 +57,7 @@ export default function TambahGuru() {
 
     if (!form.mataPelajaran) e.mataPelajaran = 'Mata pelajaran wajib dipilih.';
 
-    const wajib = ['depan', 'kiri', 'kanan', 'atas', 'bawah'];
+    const wajib = ['depan', 'kiri', 'kanan', 'atas', 'bawah', 'senyum'];
     const belum = wajib.filter((k) => !photos?.[k]?.file);
     if (belum.length) e.face = `Foto wajah belum lengkap: ${belum.join(', ')}.`;
 
@@ -89,37 +89,23 @@ export default function TambahGuru() {
       const newId = created.id ?? created.data?.id;
       if (!newId) throw new Error('ID pegawai tidak ditemukan pada response create.');
 
-      // 2) Upload 5 foto wajah — ambil File object dari photos[key].file
-      const urutan = ['depan', 'kiri', 'kanan', 'atas', 'bawah'];
-      const gagalUpload = [];
-      for (const key of urutan) {
-        const file = photos?.[key]?.file;
-        if (!file) continue;
-        try {
-          await employeeService.uploadFaceImage(newId, file, key);
-        } catch (e) {
-          console.warn(`Gagal upload foto ${key}:`, e);
-          gagalUpload.push(key);
-        }
-      }
+      // 2) Upload 6 foto wajah sekaligus
+      await employeeService.uploadFaceImages(newId, photos);
 
       // 3) Tampilkan popup kredensial
       setCredential({
         name: created.name ?? form.nama,
+        nip: created.employee_number ?? form.nip,
         email: created.email ?? form.email,
         temporary_password: created.temporary_password,
       });
       setShowCredential(true);
 
-      // 4) Info bila ada foto yang gagal
-      if (gagalUpload.length > 0) {
-        setToast({
-          type: 'error',
-          text: `Akun dibuat, tetapi foto ${gagalUpload.join(', ')} gagal diunggah. Buka detail pegawai untuk mengunggah ulang.`,
-        });
-      } else {
-        setToast({ type: 'success', text: 'Akun pegawai berhasil dibuat.' });
-      }
+      // 4) Tampilkan notifikasi berhasil
+      setToast({
+        type: 'success',
+        text: 'Akun pegawai dan 6 foto wajah berhasil didaftarkan.',
+      });
       setTimeout(() => setToast(null), 4000);
     } catch (err) {
       console.error(err);

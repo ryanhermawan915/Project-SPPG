@@ -28,7 +28,7 @@ class User extends Authenticatable
         'role',
         'account_status',
         'must_change_password',
-        
+        'photo_path',
     ];
 
     /**

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/services/user_session.dart';
 import '../../data/models/user_model.dart';
+import 'user_avatar.dart';
 
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({super.key});
@@ -32,12 +33,10 @@ class ProfileHeader extends StatelessWidget {
             child: Row(
               children: [
                 // Foto Profil
-                CircleAvatar(
+                UserAvatar(
+                  name: user.nama,
+                  photoUrl: user.fotoProfil,
                   radius: 28,
-                  backgroundColor: Colors.grey[300],
-                  backgroundImage: NetworkImage(
-                    user.fotoProfil ?? 'https://i.pravatar.cc/150?img=11',
-                  ),
                 ),
                 const SizedBox(width: 12),
 
