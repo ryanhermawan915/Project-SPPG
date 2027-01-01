@@ -66,10 +66,7 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
-                'photo_url' => $this->getProfilePhotoUrl(
-                    $request,
-                    $user->photo_path
-                ),
+                'photo_url' => $this->getProfilePhotoUrl($request, $user->id, $user->photo_path),
                 'is_face_registered' => (bool) $user->faceProfile?->is_active,
                 'account_status' => $user->account_status,
                 'must_change_password' => $user->must_change_password,
@@ -97,10 +94,7 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
-                'photo_url' => $this->getProfilePhotoUrl(
-                    $request,
-                    $user->photo_path
-                ),
+                'photo_url' => $this->getProfilePhotoUrl($request, $user->id, $user->photo_path),
                 'is_face_registered' => (bool) $user->faceProfile?->is_active,
                 'account_status' => $user->account_status,
                 'must_change_password' => $user->must_change_password,
@@ -218,33 +212,57 @@ class AuthController extends Controller
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
-                'photo_url' => $this->getProfilePhotoUrl(
-                    $request,
-                    $user->photo_path
-                ),
+                'photo_url' => $this->getProfilePhotoUrl($request, $user->id, $user->photo_path),
             ],
         ]);
     }
 
     /**
      * Menghasilkan URL foto profil pengguna.
+     *
+     * Memakai host yang dipakai klien (misalnya 10.0.2.2:8000 atau IP laptop),
+     * bukan APP_URL, supaya foto bisa dibuka dari emulator, HP, dan browser.
      */
     private function getProfilePhotoUrl(
         Request $request,
+        int $userId,
         ?string $photoPath
     ): ?string {
         if (! $photoPath) {
             return null;
         }
 
-        $url = Storage::disk('public')->url($photoPath);
+        return $request->getSchemeAndHttpHost()
+            . '/api/v1/auth/profile-photo/'
+            . $userId
+            . '/'
+            . basename($photoPath);
+    }
 
-        // Jika URL sudah absolut, gunakan langsung.
-        if (parse_url($url, PHP_URL_SCHEME)) {
-            return $url;
+    /**
+     * Menampilkan foto profil. Tidak butuh `php artisan storage:link`,
+     * dan hanya melayani file yang memang foto profil milik user tersebut.
+     */
+    public function showProfilePhoto(int $userId, string $filename)
+    {
+        $user = User::find($userId);
+
+        if (
+            ! $user
+            || ! $user->photo_path
+            || basename($user->photo_path) !== $filename
+        ) {
+            abort(404);
         }
 
-        // Jika masih berupa path relatif, gunakan host request.
-        return $request->getSchemeAndHttpHost() . '/' . ltrim($url, '/');
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($user->photo_path)) {
+            abort(404);
+        }
+
+        return $disk->response($user->photo_path, null, [
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
     }
 }

@@ -18,15 +18,15 @@ import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import Modal from './Modal';
 
+// Import logo baru
+import logoSPPG from '../assets/logo SPPG.png';
+
 const menus = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/data-guru', label: 'Data Guru & Karyawan', icon: Users },
   { to: '/periode', label: 'Periode Akademik', icon: CalendarRange },
   { to: '/verifikasi', label: 'Verifikasi Presensi', icon: ClipboardCheck },
-
-  // Menu baru
   { to: '/rekap-presensi', label: 'Rekap Presensi', icon: ClipboardList },
-
   { to: '/kotak-masuk', label: 'Kotak Masuk', icon: Mail },
   { to: '/jadwal', label: 'Manajemen Jadwal', icon: Calendar },
   { to: '/pengaturan-geofence', label: 'Lokasi Presensi', icon: MapPin },
@@ -49,11 +49,11 @@ export default function Sidebar() {
 
         {/* Brand */}
         <div className="h-16 flex items-center gap-3 px-5 border-b border-gray-100 shrink-0">
-          <div className="w-10 h-10 rounded-xl bg-navy-50 ring-1 ring-navy-100 flex items-center justify-center overflow-hidden shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-navy-900 to-navy-700 flex items-center justify-center overflow-hidden shrink-0 p-1">
             <img
-              src="/logo-sppg.png"
+              src={logoSPPG}
               alt="Logo SPPG"
-              className="w-8 h-8 object-contain"
+              className="w-full h-full object-contain"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
                 e.currentTarget.nextElementSibling.style.display = 'flex';
@@ -62,7 +62,7 @@ export default function Sidebar() {
 
             <ShieldCheck
               size={20}
-              className="text-navy-700 hidden"
+              className="text-white hidden"
             />
           </div>
 
@@ -70,6 +70,7 @@ export default function Sidebar() {
             <p className="font-extrabold text-gray-900 leading-tight truncate">
               SPPG Admin
             </p>
+
             <p className="text-[11px] text-gray-500 truncate">
               Presensi Guru &amp; Karyawan
             </p>
@@ -98,7 +99,6 @@ export default function Sidebar() {
 
         {/* User + Logout */}
         <div className="border-t border-gray-100 p-3 shrink-0 space-y-2">
-
           <NavLink
             to="/profil"
             className={({ isActive }) =>
@@ -115,28 +115,27 @@ export default function Sidebar() {
               <p className="text-sm font-semibold text-gray-900 truncate">
                 {user?.name ?? 'Admin'}
               </p>
+
               <p className="text-[11px] text-gray-500 truncate">
                 {user?.email ?? '-'}
               </p>
             </div>
           </NavLink>
 
+          {/* Tombol Logout */}
           <button
             type="button"
             onClick={() => setLogoutOpen(true)}
-            className="group w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold
-                       text-red-600 bg-red-50 border border-red-100
-                       hover:bg-red-100 hover:border-red-200 hover:text-red-700
-                       focus:outline-none focus:ring-2 focus:ring-red-200
-                       active:scale-[.99] transition"
+            className="group w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-red-600 bg-red-50 border border-red-100 hover:bg-red-100 hover:border-red-200 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-red-200 active:scale-[.99] transition"
             title="Keluar dari aplikasi"
           >
-            <span className="w-7 h-7 rounded-md bg-white text-red-600 flex items-center justify-center
-                             ring-1 ring-red-100 group-hover:ring-red-200 transition">
+            <span className="w-7 h-7 rounded-md bg-white text-red-600 flex items-center justify-center ring-1 ring-red-100 group-hover:ring-red-200 transition">
               <LogOut size={15} />
             </span>
 
-            <span className="flex-1 text-left">Logout</span>
+            <span className="flex-1 text-left">
+              Logout
+            </span>
           </button>
         </div>
       </aside>
