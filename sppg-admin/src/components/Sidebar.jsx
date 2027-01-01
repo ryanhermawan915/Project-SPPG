@@ -18,15 +18,15 @@ import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import Modal from './Modal';
 
+// Import logo baru
+import logoSPPG from '../assets/logo SPPG.png';
+
 const menus = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/data-guru', label: 'Data Guru & Karyawan', icon: Users },
   { to: '/periode', label: 'Periode Akademik', icon: CalendarRange },
   { to: '/verifikasi', label: 'Verifikasi Presensi', icon: ClipboardCheck },
-
-  // Menu baru
   { to: '/rekap-presensi', label: 'Rekap Presensi', icon: ClipboardList },
-
   { to: '/kotak-masuk', label: 'Kotak Masuk', icon: Mail },
   { to: '/jadwal', label: 'Manajemen Jadwal', icon: Calendar },
   { to: '/pengaturan-geofence', label: 'Lokasi Presensi', icon: MapPin },
@@ -49,11 +49,13 @@ export default function Sidebar() {
 
         {/* Brand */}
         <div className="h-16 flex items-center gap-3 px-5 border-b border-gray-100 shrink-0">
+
           <div className="w-10 h-10 rounded-xl bg-navy-50 ring-1 ring-navy-100 flex items-center justify-center overflow-hidden shrink-0">
+
             <img
-              src="/logo-sppg.png"
+              src={logoSPPG}
               alt="Logo SPPG"
-              className="w-8 h-8 object-contain"
+              className="w-9 h-9 object-contain"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
                 e.currentTarget.nextElementSibling.style.display = 'flex';
@@ -64,20 +66,24 @@ export default function Sidebar() {
               size={20}
               className="text-navy-700 hidden"
             />
+
           </div>
 
           <div className="min-w-0">
             <p className="font-extrabold text-gray-900 leading-tight truncate">
               SPPG Admin
             </p>
+
             <p className="text-[11px] text-gray-500 truncate">
               Presensi Guru &amp; Karyawan
             </p>
           </div>
+
         </div>
 
         {/* Menu */}
         <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+
           {menus.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
@@ -94,6 +100,7 @@ export default function Sidebar() {
               <span>{label}</span>
             </NavLink>
           ))}
+
         </nav>
 
         {/* User + Logout */}
@@ -107,6 +114,7 @@ export default function Sidebar() {
               }`
             }
           >
+
             <div className="w-9 h-9 rounded-full bg-navy-100 text-navy-700 flex items-center justify-center font-bold text-sm shrink-0">
               {user?.name?.[0]?.toUpperCase() ?? 'A'}
             </div>
@@ -115,12 +123,15 @@ export default function Sidebar() {
               <p className="text-sm font-semibold text-gray-900 truncate">
                 {user?.name ?? 'Admin'}
               </p>
+
               <p className="text-[11px] text-gray-500 truncate">
                 {user?.email ?? '-'}
               </p>
             </div>
+
           </NavLink>
 
+          {/* Tombol Logout */}
           <button
             type="button"
             onClick={() => setLogoutOpen(true)}
@@ -131,14 +142,20 @@ export default function Sidebar() {
                        active:scale-[.99] transition"
             title="Keluar dari aplikasi"
           >
+
             <span className="w-7 h-7 rounded-md bg-white text-red-600 flex items-center justify-center
                              ring-1 ring-red-100 group-hover:ring-red-200 transition">
               <LogOut size={15} />
             </span>
 
-            <span className="flex-1 text-left">Logout</span>
+            <span className="flex-1 text-left">
+              Logout
+            </span>
+
           </button>
+
         </div>
+
       </aside>
 
       {/* Konfirmasi logout */}
@@ -151,6 +168,7 @@ export default function Sidebar() {
         onCancel={() => setLogoutOpen(false)}
         onConfirm={handleLogout}
       />
+
     </>
   );
 }
