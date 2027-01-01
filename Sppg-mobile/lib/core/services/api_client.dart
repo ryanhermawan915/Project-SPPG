@@ -35,6 +35,7 @@ class ApiClient {
     final token = await TokenStorage.read();
     return {
       'Accept': 'application/json',
+      'ngrok-skip-browser-warning': 'true',
       if (json) 'Content-Type': 'application/json',
       if (token != null) 'Authorization': 'Bearer $token',
     };
