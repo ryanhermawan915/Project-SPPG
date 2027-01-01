@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../routes/app_router.dart';
 
 class SplashPage extends StatefulWidget {
@@ -58,35 +57,44 @@ class _SplashPageState extends State<SplashPage>
     final size = MediaQuery.of(context).size;
     // Batasi ukuran logo berdasarkan lebar DAN tinggi layar
     // (penting kalau dijalankan di desktop / layar landscape)
-    final logoSize = [size.width * 0.65, size.height * 0.4, 320.0]
+    final logoHeight = [size.width * 0.8, size.height * 0.4, 300.0]
         .reduce((a, b) => a < b ? a : b);
 
     return Scaffold(
-      // Sama dengan warna latar logo (#F7F7F7) supaya menyatu
-      backgroundColor: const Color(0xFFF7F7F7),
-      body: Center(
-        child: FadeTransition(
-          opacity: _fade,
-          child: ScaleTransition(
-            scale: _scale,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset(
-                  'assets/images/logo_sppg.png',
-                  width: logoSize,
-                  fit: BoxFit.contain,
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 3,
-                    color: AppColors.primary,
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0F2557), Color(0xFF1E40AF)],
+          ),
+        ),
+        child: Center(
+          child: FadeTransition(
+            opacity: _fade,
+            child: ScaleTransition(
+              scale: _scale,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Image.asset(
+                    'assets/images/logo_sppg.png',
+                    height: logoHeight,
+                    fit: BoxFit.contain,
                   ),
-                ),
-              ],
+                  const SizedBox(height: 24),
+                  const SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

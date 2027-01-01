@@ -29,6 +29,12 @@ Route::prefix('v1/auth')->group(function () {
     // Login
     Route::post('/login', [AuthController::class, 'login']);
 
+    // Foto profil (nama file acak, hanya milik user terkait)
+    Route::get('/profile-photo/{userId}/{filename}', [
+        AuthController::class,
+        'showProfilePhoto'
+    ])->whereNumber('userId');
+
     Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/me', [AuthController::class, 'me']);
